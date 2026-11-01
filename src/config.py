@@ -51,6 +51,7 @@ class Settings(BaseSettings):
     sandbox_cpus: str = '1'
     api_url: str = 'http://127.0.0.1:8000'
     embedding_backend: str = 'auto'
+    reranker_model_path: str = ''
     ollama_url: str = 'http://localhost:11434'
     ollama_embed_model: str = 'bge-m3:latest'
     db_enabled: bool = False

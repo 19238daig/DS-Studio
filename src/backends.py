@@ -62,7 +62,12 @@ class KnowledgeService:
             keyword = len(words & set(chunk['text'].casefold().split())) / max_kw
             scored.append((0.5 * keyword + 0.5 * vector_hits.get(doc_id, 0.0), chunk))
         scored.sort(key=lambda pair: pair[0], reverse=True)
-        return [dict(chunk, score=round(score, 3)) for score, chunk in scored[:min(limit, 10)]]
+        # Two-stage retrieval: rerank the top hybrid-scored candidates with the
+        # local cross-encoder when configured (RERANKER_MODEL_PATH).
+        shortlist = [dict(chunk, score=round(score, 3)) for score, chunk in scored[:max(limit * 2, 8)]]
+        from src.reranker import rerank
+        reranked, _ = rerank(self.store.settings, query, shortlist, text_key='text', top_k=limit)
+        return reranked
 
     def snippets(self, session_id: str) -> list[dict]:
         records = self.store.list_files(session_id)
