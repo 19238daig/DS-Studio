@@ -1,6 +1,7 @@
 """Role-isolated virtual files and bounded, source-addressed KB snippets."""
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from pathlib import Path
@@ -29,6 +30,38 @@ class ReadOnlyBackend(FilesystemBackend):
 class KnowledgeService:
     def __init__(self, store):
         self.store = store
+
+    def semantic_search(self, session_id: str, query: str, limit: int = 6) -> list[dict]:
+        """Hybrid KB chunk retrieval: vector similarity merged with keyword overlap.
+
+        Chunks come from snippets(); the vector index lives in
+        state/vector_index.sqlite under the kb:<session_id> namespace and is
+        rebuilt lazily from the current file hashes."""
+        from src.vector_index import VectorIndex
+        chunks = self.snippets(session_id)
+        index = VectorIndex(self.store.root / 'state' / 'vector_index.sqlite')
+        namespace = f'kb:{session_id}'
+        current = {}
+        for chunk in chunks:
+            doc_id = hashlib.md5(f"{chunk['file_id']}::{chunk['location']}".encode()).hexdigest()
+            current[doc_id] = chunk
+            index.upsert(namespace, doc_id, chunk['text'], json.dumps(
+                {'file_id': chunk['file_id'], 'name': chunk['name'], 'location': chunk['location']}))
+        indexed = {row[0] for row in index.conn.execute(
+            'SELECT doc_id FROM vec_items WHERE namespace = ?', (namespace,)).fetchall()}
+        for doc_id in indexed - set(current):
+            index.remove(namespace, doc_id)
+        vector_hits = {doc_id: max(0.0, score) for doc_id, _, score in
+                       index.search(namespace, query, k=max(limit * 2, 10))}
+        words = set(re.findall(r'\w+', query.casefold()))
+        max_kw = max((len(words & set(c['text'].casefold().split())) for c in chunks), default=0) or 1
+        scored = []
+        for chunk in chunks:
+            doc_id = hashlib.md5(f"{chunk['file_id']}::{chunk['location']}".encode()).hexdigest()
+            keyword = len(words & set(chunk['text'].casefold().split())) / max_kw
+            scored.append((0.5 * keyword + 0.5 * vector_hits.get(doc_id, 0.0), chunk))
+        scored.sort(key=lambda pair: pair[0], reverse=True)
+        return [dict(chunk, score=round(score, 3)) for score, chunk in scored[:min(limit, 10)]]
 
     def snippets(self, session_id: str) -> list[dict]:
         records = self.store.list_files(session_id)

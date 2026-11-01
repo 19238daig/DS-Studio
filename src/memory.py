@@ -59,10 +59,43 @@ class MemoryService:
         temp.write_text(text, encoding='utf-8')
         temp.replace(path)
 
+    def _index(self_for_vectors=None):
+        from src.vector_index import VectorIndex
+        return VectorIndex(self.store.root / 'state' / 'vector_index.sqlite')
+
+    def _sync_vectors(self, owner: str) -> None:
+        """Mirror ACTIVE memory entries into the vector index (best effort)."""
+        try:
+            index = self._index()
+            namespace = f'memory:{owner}'
+            active = {x['memory_id']: x for x in self.list(owner) if x['status'] == 'active'}
+            for memory_id, entry in active.items():
+                index.upsert(namespace, memory_id, entry['content'], entry.get('source_task_id', ''))
+            indexed = {row[0] for row in self._index().conn.execute(
+                "SELECT doc_id FROM vec_items WHERE namespace = ?", (namespace,)).fetchall()}
+            for doc_id in indexed - set(active):
+                index.remove(namespace, doc_id)
+        except Exception:
+            pass  # Vector search is an enhancement; keyword search still works.
+
     def search(self, owner: str, query: str, scope: str = 'project', limit: int = 6) -> list[dict]:
+        """Hybrid retrieval: keyword overlap + vector similarity, merged."""
         words = set(re.findall(r'\w+', query.casefold()))
         active = [x for x in self.list(owner) if x['status'] == 'active' and x['scope'] in {'project', scope}]
-        return sorted(active, key=lambda x: sum(w in x['content'].casefold() for w in words), reverse=True)[:min(limit, 10)]
+        self._sync_vectors(owner)
+        try:
+            index = self._index()
+            vector_hits = {doc_id: max(0.0, score) for doc_id, _, score in
+                           index.search(f'memory:{owner}', query, k=max(limit * 2, 10))}
+        except Exception:
+            vector_hits = {}
+        max_kw = max((sum(w in x['content'].casefold() for w in words) for x in active), default=0) or 1
+
+        def score(entry):
+            keyword = sum(w in entry['content'].casefold() for w in words) / max_kw
+            vector = vector_hits.get(entry['memory_id'], 0.0)
+            return 0.5 * keyword + 0.5 * vector
+        return sorted(active, key=score, reverse=True)[:min(limit, 10)]
 
     def propose(self, owner: str, content: str, task_id: str, scope: str = 'project', kind: str = 'experience') -> dict:
         self._owner(owner)
@@ -90,6 +123,10 @@ class MemoryService:
                         entry['updated_at'] = utcnow()
                 self.store.write_json(self._path(owner), entries)
                 self._summary(owner)
+        try:
+            self._sync_vectors(owner)
+        except Exception:
+            pass
 
     def delete(self, owner: str, memory_id: str) -> None:
         identifier(memory_id)
@@ -101,3 +138,7 @@ class MemoryService:
             entry.update(status='deleted', updated_at=utcnow())
             self.store.write_json(self._path(owner), entries)
             self._summary(owner)
+        try:
+            self._sync_vectors(owner)
+        except Exception:
+            pass
