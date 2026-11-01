@@ -37,9 +37,10 @@ class KnowledgeService:
         Chunks come from snippets(); the vector index lives in
         state/vector_index.sqlite under the kb:<session_id> namespace and is
         rebuilt lazily from the current file hashes."""
-        from src.vector_index import VectorIndex
+        from src.vector_index import VectorIndex, build_embedder
         chunks = self.snippets(session_id)
-        index = VectorIndex(self.store.root / 'state' / 'vector_index.sqlite')
+        index = VectorIndex(self.store.root / 'state' / 'vector_index.sqlite',
+                            build_embedder(self.store.settings))
         namespace = f'kb:{session_id}'
         current = {}
         for chunk in chunks:

@@ -50,6 +50,9 @@ class Settings(BaseSettings):
     sandbox_memory: str = '512m'
     sandbox_cpus: str = '1'
     api_url: str = 'http://127.0.0.1:8000'
+    embedding_backend: str = 'auto'
+    ollama_url: str = 'http://localhost:11434'
+    ollama_embed_model: str = 'bge-m3:latest'
     db_enabled: bool = False
     db_host: str = '127.0.0.1'
     db_port: int = Field(default=5432, ge=1, le=65535)

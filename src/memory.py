@@ -60,8 +60,9 @@ class MemoryService:
         temp.replace(path)
 
     def _index(self_for_vectors=None):
-        from src.vector_index import VectorIndex
-        return VectorIndex(self.store.root / 'state' / 'vector_index.sqlite')
+        from src.vector_index import VectorIndex, build_embedder
+        return VectorIndex(self.store.root / 'state' / 'vector_index.sqlite',
+                           build_embedder(self.store.settings))
 
     def _sync_vectors(self, owner: str) -> None:
         """Mirror ACTIVE memory entries into the vector index (best effort)."""
