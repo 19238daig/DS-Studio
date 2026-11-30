@@ -1,10 +1,14 @@
 # DS Studio
 
+[![CI](https://github.com/19238daig/DS-Studio/actions/workflows/ci.yml/badge.svg)](https://github.com/19238daig/DS-Studio/actions/workflows/ci.yml)
+
 2026-11-14 全方案补全记录：[实现、真实实验与本地交付](docs/全方案补全_实现与验收.md)。已加入官方 PostgreSQL/SQLite 检查点、后台知识索引、记忆生命周期、受保护 HTTP MCP、三/五/七角色评测，以及独立 HTTPS 演示与备份恢复。继续开发记录见 [多 Worker 租约与故障验收](docs/多Worker租约_实现与故障验收.md)：已实现共享文件系统条件下的租约、fencing、持久预算和双实例接管，跨物理服务器部署尚未验收。
 
 基于 **React + FastAPI + Deep Agents** 的本地数据分析工作台。通过对话分析 CSV、Excel、静态 HTML 或已授权的 PostgreSQL 数据，生成带交互 SVG 图表的 HTML / Excel 报告，并在后续对话中增量修改报告。
 
 > 仓库包含代码、配置模板、合成评测汇总和技能参考，不包含私人密钥、业务数据或运行账本。独立演示可通过脚本生成合成数据；交互式模型分析需要配置自己的模型服务。
+
+![DS Studio](docs/screenshots/workbench-chat.png)
 
 ## 功能
 
