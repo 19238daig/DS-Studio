@@ -37,7 +37,7 @@ class Services:
 
     def submit(self, session_id: str, request: MessageRequest, key: str | None = None, *, retry_of: str | None = None,
                _database_explicit: tuple[bool, bool] | None = None,
-               _revision_plan: dict | None = None) -> dict:
+               _revision_plan: dict | None = None, _retry_selection: dict | None = None) -> dict:
         key = key or request.idempotency_key
         if key and len(key) > 128:
             raise StoreError('Idempotency key exceeds 128 characters', 422)
@@ -51,7 +51,10 @@ class Services:
         if request.reply_to_task_id:
             # Omitted fields inherit from the parent, while explicit empty
             # lists are deliberate replacements and must not share a key.
-            payload['reply_fields'] = sorted(request.model_fields_set & {'analysis_ids', 'expected_outputs', 'database_source_ids', 'database_tables'})
+            explicit_fields = {'analysis_ids', 'expected_outputs', 'database_source_ids', 'database_tables'}
+            if request.source_mode:
+                explicit_fields.add('file_ids')
+            payload['reply_fields'] = sorted(request.model_fields_set & explicit_fields)
         elif request.model_fields_set & {'database_source_ids', 'database_tables'}:
             payload['database_fields'] = sorted(request.model_fields_set & {'database_source_ids', 'database_tables'})
         if retry_of:
@@ -62,8 +65,8 @@ class Services:
             # The task record is the canonical idempotency mapping, so crashes do
             # not leave a separate mapping referring to a missing task.
             if key:
-                for task in self.store.list_tasks():
-                    if task['session_id'] == session_id and task.get('idempotency_key') == key:
+                for task in self.store.list_tasks(session_id=session_id):
+                    if task.get('idempotency_key') == key:
                         if task.get('request_digest') != digest or task.get('retry_of') != retry_of:
                             raise StoreError('Idempotency key was already used with different content', 409, 'idempotency_conflict')
                         return task
@@ -76,31 +79,62 @@ class Services:
                 'database_source_ids' in request.model_fields_set, 'database_tables' in request.model_fields_set)
             parent_id = request.reply_to_task_id
             revision_plan = _revision_plan
+            source_mode = request.source_mode
+            request_text = request.content
+            choice = None
+            if request.source_choice_id and (not parent_id or source_mode != 'auto' or files or sources or tables or analyses or request.base_report_id):
+                raise StoreError('请选择当前待确认任务提供的来源选项。', 422, 'source_choice_invalid')
             if parent_id:
                 parent = self.store.get_task(parent_id)
                 if parent['session_id'] != session_id:
                     raise StoreError('Referenced task is not in this session', 404, 'not_found')
                 if parent['status'] != 'waiting_user':
                     raise StoreError('Only waiting_user tasks accept clarification replies', 409, 'invalid_state')
-                if not files:
+                if request.source_choice_id:
+                    choice = next((item for item in parent['spec'].get('constraints', {}).get('source_options', [])
+                                   if item['id'] == request.source_choice_id), None)
+                    if not choice:
+                        raise StoreError('此来源选项已失效，请重新提问。', 409, 'source_choice_invalid')
+                    request_text = choice.get('request') or parent['spec']['request']
+                if source_mode != 'none' and (not files if not source_mode else 'file_ids' not in request.model_fields_set):
                     files = list(parent['spec']['file_ids'])
-                if 'analysis_ids' not in request.model_fields_set:
+                if source_mode != 'none' and 'analysis_ids' not in request.model_fields_set:
                     analyses = list(dict.fromkeys([
                         *parent['spec'].get('analysis_ids', []),
                         *(parent.get('result') or {}).get('analysis_ids', []),
                     ]))
                 if 'expected_outputs' not in request.model_fields_set:
                     expected_outputs = list(parent['spec'].get('expected_outputs', []))
-                if 'database_source_ids' not in request.model_fields_set:
+                if source_mode != 'none' and 'database_source_ids' not in request.model_fields_set:
                     sources = list(parent['spec'].get('database_source_ids', []))
                     source_explicit = parent['spec'].get('constraints', {}).get('database_sources_explicit', bool(sources))
-                if 'database_tables' not in request.model_fields_set:
+                if source_mode != 'none' and 'database_tables' not in request.model_fields_set:
                     tables = {source: list(names) for source, names in parent['spec'].get('database_tables', {}).items() if source in sources}
                     table_explicit = parent['spec'].get('constraints', {}).get('database_tables_explicit', bool(tables))
-                revision_plan = parent['spec'].get('constraints', {}).get('report_revision')
-            if request.base_report_id:
+                if source_mode != 'none':
+                    revision_plan = parent['spec'].get('constraints', {}).get('report_revision')
+                if choice and choice.get('file_id'):
+                    item = self.store.get_file(choice['file_id'], session_id)
+                    if item['hash'] != choice['file_hash']:
+                        raise StoreError('选项中的文件版本已变化，请重新提问。', 409, 'source_selection_changed')
+                    files = [choice['file_id']]
+                if choice and choice.get('source_id'):
+                    sources=[choice['source_id']]
+                    tables={}
+                    source_explicit=True
+            if source_mode == 'none' and (files or sources or tables or analyses or request.base_report_id or revision_plan):
+                raise StoreError('不用数据模式不能引用文件、查询或报告。', 422, 'source_mode_conflict')
+            report_id = request.base_report_id
+            if not report_id and source_mode == 'auto' and not parent_id and not revision_plan:
+                from src.source_report import refers_to_latest_report
+                if refers_to_latest_report(request_text):
+                    from src.report_catalog import list_report_versions
+                    versions = list_report_versions(self.store, session_id, self.store.list_tasks(session_id=session_id))
+                    if versions:
+                        report_id = versions[0]['artifacts'][0]['artifact_id']
+            if report_id:
                 from src.reporting import ReportService
-                artifact = self.store.get_artifact(request.base_report_id)
+                artifact = self.store.get_artifact(report_id)
                 if artifact.session_id != session_id or artifact.kind != 'report':
                     raise StoreError('基础报告不属于当前会话。', 404, 'invalid_report_base')
                 original = TaskSpec.model_validate(self.store.get_task(artifact.task_id)['spec'])
@@ -157,6 +191,8 @@ class Services:
                     self.store.resolve_artifact(artifact_id)
                 for file_id in analysis.input_versions:
                     if file_id not in files:
+                        if source_mode and 'file_ids' in request.model_fields_set:
+                            raise StoreError('分析引用了显式限定范围之外的文件。', 403, 'file_not_selected')
                         files.append(file_id)
                         size += self.store.get_file(file_id, session_id)['size']
             if size > self.store.settings.max_task_input_bytes or len(files) > self.store.settings.max_files_per_task:
@@ -176,22 +212,39 @@ class Services:
                     if ref['scope_fingerprint'] != description['scope_fingerprint'] or not set(metadata['tables']).issubset(allowed):
                         raise StoreError('引用的数据库结果超出当前表选择或权限范围。', 403, 'database_table_not_allowed')
             constraints = {'database_sources_explicit': source_explicit, 'database_tables_explicit': table_explicit}
+            if source_mode:
+                from src.platform_db import actor_context
+                constraints.update(source_mode=source_mode, source_actor_id=(actor_context.get() or {}).get('id'),
+                    source_files_explicit='file_ids' in request.model_fields_set)
+                if choice:
+                    constraints['source_choice'] = choice['id']
+                if _retry_selection:
+                    constraints['source_retry_selection'] = _retry_selection
             if revision_plan:
                 # Internal provenance only. Public MessageRequest has no plan
                 # field; the worker reauthorizes the pinned version/hash/scope.
                 constraints['report_revision'] = json.loads(json.dumps(revision_plan))
-            spec = TaskSpec(session_id=session_id, request=request.content, file_ids=files, analysis_ids=analyses,
+            spec = TaskSpec(session_id=session_id, request=request_text, file_ids=files, analysis_ids=analyses,
                             parent_task_id=parent_id, expected_outputs=expected_outputs,
                             database_source_ids=sources, database_tables=tables,
                             constraints=constraints)
             # Name the conversation after its first question; a manually chosen
             # title (anything but the default) and follow-up turns are kept.
+            from src.tracing import request_context
+            if request_context.get():
+                spec.constraints['request_trace'] = dict(request_context.get())
             title = auto_title(request.content)
             session = self.store.get_session(session_id)
             if title and not session.get('messages') and session.get('title') == DEFAULT_SESSION_TITLE:
                 self.store.rename_session(session_id, title)
             message = self.store.append_message(session_id, 'user', request.content, task_id=spec.task_id, file_ids=files)
+            if not source_mode and getattr(self.store.settings, 'kb_background_indexing', False):
+                from src.knowledge_index import KnowledgeIndex
+                KnowledgeIndex(self.store).enqueue(session_id)
+            from src.platform_db import actor_context
+            submitter = (actor_context.get() or {}).get('id') if self.store.platform else 'local'
             return self.store.create_task(spec, message_id=message['message_id'], idempotency_key=key, request_digest=digest,
+                                          submitted_by=submitter,
                                           kind='message', retry_of=retry_of)
     async def upload(self, session_id: str, uploads: list) -> list[dict]:
         self.store.get_session(session_id)
@@ -283,8 +336,8 @@ class Services:
             if old.get('kind', 'message') != 'message':
                 if key and len(key) > 128:
                     raise StoreError('Idempotency key exceeds 128 characters', 422)
-                for task in self.store.list_tasks():
-                    if key and task['session_id'] == old['session_id'] and task.get('idempotency_key') == key:
+                for task in self.store.list_tasks(session_id=old['session_id']):
+                    if key and task.get('idempotency_key') == key:
                         if task.get('retry_of') != task_id:
                             raise StoreError('Idempotency key was already used for a different operation', 409, 'idempotency_conflict')
                         return task
@@ -296,10 +349,12 @@ class Services:
                     for file_id in spec.file_ids:
                         self.store.update_file_metadata(file_id, spec.session_id, profile_task_id=task['task_id'], profile_status='queued', profile_error=None)
                 return task
-            request = MessageRequest(content=old['spec']['request'], file_ids=old['spec']['file_ids'],
-                                     expected_outputs=old['spec']['expected_outputs'], analysis_ids=old['spec'].get('analysis_ids', []),
-                                     database_source_ids=old['spec'].get('database_source_ids', []), database_tables=old['spec'].get('database_tables', {}))
             flags = old['spec'].get('constraints', {})
+            request = MessageRequest(content=old['spec']['request'], file_ids=old['spec']['file_ids'],
+                                     expected_outputs=old['spec']['expected_outputs'],
+                                     source_mode=flags.get('source_mode'),
+                                     analysis_ids=list(dict.fromkeys(old['spec'].get('analysis_ids', []) + self.store.checkpoint_analyses(task_id))),
+                                     database_source_ids=old['spec'].get('database_source_ids', []), database_tables=old['spec'].get('database_tables', {}))
             revision_plan = flags.get('report_revision')
             if revision_plan:
                 # Keep the selected immutable base and intended targets. A
@@ -307,7 +362,11 @@ class Services:
                 # retry's verified supplement and must not be reused by name.
                 revision_plan = {key: value for key, value in revision_plan.items()
                                  if key not in {'patch', 'supplemental_analysis_ids'}}
+            previous_selection = flags.get('bound_sources')
+            if previous_selection:
+                previous_selection = {**previous_selection, 'semantic_request': flags.get('semantic_request'),
+                                      'semantic_release': flags.get('semantic_release'), 'file_domain': flags.get('file_domain')}
             return self.submit(old['session_id'], request, key, retry_of=task_id,
                                _database_explicit=(flags.get('database_sources_explicit', bool(request.database_source_ids)),
                                                    flags.get('database_tables_explicit', bool(request.database_tables))),
-                               _revision_plan=revision_plan)
+                               _revision_plan=revision_plan, _retry_selection=previous_selection)

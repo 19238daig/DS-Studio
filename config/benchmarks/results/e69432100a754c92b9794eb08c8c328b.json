@@ -1,0 +1,141 @@
+{
+  "version": "synthetic-live-v1",
+  "run_id": "e69432100a754c92b9794eb08c8c328b",
+  "started_at": "2026-11-14T13:07:50.709627+00:00",
+  "scope": "synthetic_cases_only",
+  "implementation_fingerprint": "00acb4261e833e0d114c5c27802ebaadb6e2d3830d60e648fead3c3b533b9c83",
+  "source_unchanged": true,
+  "requested_case_ids": [
+    "metric-positive-sum"
+  ],
+  "repetitions": 3,
+  "planned": 9,
+  "executed": 9,
+  "passed": 9,
+  "complete": true,
+  "stop_reason": null,
+  "scoring_version": "business-v2-explicit-metric-aliases",
+  "budget": {
+    "model_calls": 60,
+    "accounted_tokens": 1735656,
+    "reserved_tokens": 0,
+    "tool_calls": 61,
+    "unknown_usage_calls": 0,
+    "token_budget": 2000000,
+    "max_model_calls": 10000,
+    "accounting": "actual_or_conservative_estimate"
+  },
+  "groups": [
+    {
+      "variant": "legacy",
+      "samples": 3,
+      "passed": 3,
+      "p50_seconds": 4.368,
+      "p95_seconds": 6.637,
+      "actual_reported_tokens": 37980,
+      "model_calls": 6,
+      "unreported_calls": 0,
+      "missing_archives": 0,
+      "usd_per_pass": null
+    },
+    {
+      "variant": "five",
+      "samples": 3,
+      "passed": 3,
+      "p50_seconds": 25.117,
+      "p95_seconds": 25.268,
+      "actual_reported_tokens": 142330,
+      "model_calls": 25,
+      "unreported_calls": 0,
+      "missing_archives": 0,
+      "usd_per_pass": null
+    },
+    {
+      "variant": "seven",
+      "samples": 3,
+      "passed": 3,
+      "p50_seconds": 25.728,
+      "p95_seconds": 60.607,
+      "actual_reported_tokens": 153083,
+      "model_calls": 29,
+      "unreported_calls": 0,
+      "missing_archives": 0,
+      "usd_per_pass": null
+    }
+  ],
+  "cases": [
+    {
+      "case_id": "metric-positive-sum",
+      "variant": "seven",
+      "repetition": 0,
+      "passed": true,
+      "task_id": "3b8707aadbda4b82a967d51e717ba353",
+      "latency_seconds": 60.607
+    },
+    {
+      "case_id": "metric-positive-sum",
+      "variant": "legacy",
+      "repetition": 0,
+      "passed": true,
+      "task_id": "851ba8abd9724cb5b9d26db8244ee90c",
+      "latency_seconds": 4.011
+    },
+    {
+      "case_id": "metric-positive-sum",
+      "variant": "seven",
+      "repetition": 1,
+      "passed": true,
+      "task_id": "663859a8f322465190607034727098b2",
+      "latency_seconds": 13.557
+    },
+    {
+      "case_id": "metric-positive-sum",
+      "variant": "seven",
+      "repetition": 2,
+      "passed": true,
+      "task_id": "712bd2e4eecd4e469865aef7bcd7a339",
+      "latency_seconds": 25.728
+    },
+    {
+      "case_id": "metric-positive-sum",
+      "variant": "five",
+      "repetition": 2,
+      "passed": true,
+      "task_id": "bbd1c8da634e47eb8eff2a6693a3e7aa",
+      "latency_seconds": 25.268
+    },
+    {
+      "case_id": "metric-positive-sum",
+      "variant": "legacy",
+      "repetition": 2,
+      "passed": true,
+      "task_id": "113f54779d544e8f8c5cd3f62cda77fb",
+      "latency_seconds": 6.637
+    },
+    {
+      "case_id": "metric-positive-sum",
+      "variant": "five",
+      "repetition": 1,
+      "passed": true,
+      "task_id": "f6c54bb64a7040608abb084ed4662fe1",
+      "latency_seconds": 21.195
+    },
+    {
+      "case_id": "metric-positive-sum",
+      "variant": "legacy",
+      "repetition": 1,
+      "passed": true,
+      "task_id": "54283b56fbe64efcba9707371f0de16f",
+      "latency_seconds": 4.368
+    },
+    {
+      "case_id": "metric-positive-sum",
+      "variant": "five",
+      "repetition": 0,
+      "passed": true,
+      "task_id": "c0c33513184f49dcacd640918a8c858f",
+      "latency_seconds": 25.117
+    }
+  ],
+  "note": "Small diagnostic sample. Compare only identical case sets, model options and implementation fingerprints. Not 100-case model accuracy."
+}

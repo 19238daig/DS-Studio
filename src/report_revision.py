@@ -108,7 +108,8 @@ def apply_components(store, task, analyses, state, edits):
             artifact = store.get_artifact(edit.artifact_id)
             source = store.get_task(owner.task_id)
             if (artifact.session_id != task.session_id or artifact.task_id != owner.task_id or artifact.kind != edit.kind or
-                    (source['status'] != 'succeeded' and owner.task_id != task.task_id)):
+                    (source['status'] != 'succeeded' and owner.task_id != task.task_id
+                     and not store.recovered_analysis_allowed(task, owner))):
                 raise StoreError('Replacement analysis is not successfully delivered', 422, 'analysis_not_authorized')
             store.resolve_artifact(artifact.artifact_id)
             updated = dict(component_id=old['component_id'] if old else artifact.artifact_id,

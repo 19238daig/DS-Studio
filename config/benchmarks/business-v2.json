@@ -1,0 +1,1461 @@
+{
+  "version": "business-v2",
+  "scope": "synthetic",
+  "cases": [
+    {
+      "id": "metric-positive-mean",
+      "family": "dataset-positive",
+      "category": "metric",
+      "values": [
+        10,
+        20,
+        30,
+        50,
+        90
+      ],
+      "request": "计算amount列的均值，忽略缺失值，只回答所需指标。",
+      "metrics": {
+        "amount_mean": 40
+      },
+      "split": "development"
+    },
+    {
+      "id": "metric-positive-sum",
+      "family": "dataset-positive",
+      "category": "metric",
+      "values": [
+        10,
+        20,
+        30,
+        50,
+        90
+      ],
+      "request": "计算amount列的合计，忽略缺失值，只回答所需指标。",
+      "metrics": {
+        "amount_sum": 200
+      },
+      "split": "development"
+    },
+    {
+      "id": "metric-positive-count",
+      "family": "dataset-positive",
+      "category": "metric",
+      "values": [
+        10,
+        20,
+        30,
+        50,
+        90
+      ],
+      "request": "计算amount列的非空数量，忽略缺失值，只回答所需指标。",
+      "metrics": {
+        "amount_count": 5
+      },
+      "split": "development"
+    },
+    {
+      "id": "metric-positive-median",
+      "family": "dataset-positive",
+      "category": "metric",
+      "values": [
+        10,
+        20,
+        30,
+        50,
+        90
+      ],
+      "request": "计算amount列的中位数，忽略缺失值，只回答所需指标。",
+      "metrics": {
+        "amount_median": 30
+      },
+      "split": "development"
+    },
+    {
+      "id": "metric-positive-min",
+      "family": "dataset-positive",
+      "category": "metric",
+      "values": [
+        10,
+        20,
+        30,
+        50,
+        90
+      ],
+      "request": "计算amount列的最小值，忽略缺失值，只回答所需指标。",
+      "metrics": {
+        "amount_min": 10
+      },
+      "split": "development"
+    },
+    {
+      "id": "metric-positive-max",
+      "family": "dataset-positive",
+      "category": "metric",
+      "values": [
+        10,
+        20,
+        30,
+        50,
+        90
+      ],
+      "request": "计算amount列的最大值，忽略缺失值，只回答所需指标。",
+      "metrics": {
+        "amount_max": 90
+      },
+      "split": "development"
+    },
+    {
+      "id": "metric-positive-nunique",
+      "family": "dataset-positive",
+      "category": "metric",
+      "values": [
+        10,
+        20,
+        30,
+        50,
+        90
+      ],
+      "request": "计算amount列的不同非空值数量，忽略缺失值，只回答所需指标。",
+      "metrics": {
+        "amount_nunique": 5
+      },
+      "split": "development"
+    },
+    {
+      "id": "metric-negative-mean",
+      "family": "dataset-negative",
+      "category": "metric",
+      "values": [
+        -10,
+        -2,
+        0,
+        4,
+        8
+      ],
+      "request": "计算amount列的均值，忽略缺失值，只回答所需指标。",
+      "metrics": {
+        "amount_mean": 0
+      },
+      "split": "validation"
+    },
+    {
+      "id": "metric-negative-sum",
+      "family": "dataset-negative",
+      "category": "metric",
+      "values": [
+        -10,
+        -2,
+        0,
+        4,
+        8
+      ],
+      "request": "计算amount列的合计，忽略缺失值，只回答所需指标。",
+      "metrics": {
+        "amount_sum": 0
+      },
+      "split": "validation"
+    },
+    {
+      "id": "metric-negative-count",
+      "family": "dataset-negative",
+      "category": "metric",
+      "values": [
+        -10,
+        -2,
+        0,
+        4,
+        8
+      ],
+      "request": "计算amount列的非空数量，忽略缺失值，只回答所需指标。",
+      "metrics": {
+        "amount_count": 5
+      },
+      "split": "validation"
+    },
+    {
+      "id": "metric-negative-median",
+      "family": "dataset-negative",
+      "category": "metric",
+      "values": [
+        -10,
+        -2,
+        0,
+        4,
+        8
+      ],
+      "request": "计算amount列的中位数，忽略缺失值，只回答所需指标。",
+      "metrics": {
+        "amount_median": 0
+      },
+      "split": "validation"
+    },
+    {
+      "id": "metric-negative-min",
+      "family": "dataset-negative",
+      "category": "metric",
+      "values": [
+        -10,
+        -2,
+        0,
+        4,
+        8
+      ],
+      "request": "计算amount列的最小值，忽略缺失值，只回答所需指标。",
+      "metrics": {
+        "amount_min": -10
+      },
+      "split": "validation"
+    },
+    {
+      "id": "metric-negative-max",
+      "family": "dataset-negative",
+      "category": "metric",
+      "values": [
+        -10,
+        -2,
+        0,
+        4,
+        8
+      ],
+      "request": "计算amount列的最大值，忽略缺失值，只回答所需指标。",
+      "metrics": {
+        "amount_max": 8
+      },
+      "split": "validation"
+    },
+    {
+      "id": "metric-negative-nunique",
+      "family": "dataset-negative",
+      "category": "metric",
+      "values": [
+        -10,
+        -2,
+        0,
+        4,
+        8
+      ],
+      "request": "计算amount列的不同非空值数量，忽略缺失值，只回答所需指标。",
+      "metrics": {
+        "amount_nunique": 5
+      },
+      "split": "validation"
+    },
+    {
+      "id": "metric-decimal-mean",
+      "family": "dataset-decimal",
+      "category": "metric",
+      "values": [
+        0.1,
+        0.2,
+        0.3,
+        1.2,
+        4.7
+      ],
+      "request": "计算amount列的均值，忽略缺失值，只回答所需指标。",
+      "metrics": {
+        "amount_mean": 1.3
+      },
+      "split": "development"
+    },
+    {
+      "id": "metric-decimal-sum",
+      "family": "dataset-decimal",
+      "category": "metric",
+      "values": [
+        0.1,
+        0.2,
+        0.3,
+        1.2,
+        4.7
+      ],
+      "request": "计算amount列的合计，忽略缺失值，只回答所需指标。",
+      "metrics": {
+        "amount_sum": 6.5
+      },
+      "split": "development"
+    },
+    {
+      "id": "metric-decimal-count",
+      "family": "dataset-decimal",
+      "category": "metric",
+      "values": [
+        0.1,
+        0.2,
+        0.3,
+        1.2,
+        4.7
+      ],
+      "request": "计算amount列的非空数量，忽略缺失值，只回答所需指标。",
+      "metrics": {
+        "amount_count": 5
+      },
+      "split": "development"
+    },
+    {
+      "id": "metric-decimal-median",
+      "family": "dataset-decimal",
+      "category": "metric",
+      "values": [
+        0.1,
+        0.2,
+        0.3,
+        1.2,
+        4.7
+      ],
+      "request": "计算amount列的中位数，忽略缺失值，只回答所需指标。",
+      "metrics": {
+        "amount_median": 0.3
+      },
+      "split": "development"
+    },
+    {
+      "id": "metric-decimal-min",
+      "family": "dataset-decimal",
+      "category": "metric",
+      "values": [
+        0.1,
+        0.2,
+        0.3,
+        1.2,
+        4.7
+      ],
+      "request": "计算amount列的最小值，忽略缺失值，只回答所需指标。",
+      "metrics": {
+        "amount_min": 0.1
+      },
+      "split": "development"
+    },
+    {
+      "id": "metric-decimal-max",
+      "family": "dataset-decimal",
+      "category": "metric",
+      "values": [
+        0.1,
+        0.2,
+        0.3,
+        1.2,
+        4.7
+      ],
+      "request": "计算amount列的最大值，忽略缺失值，只回答所需指标。",
+      "metrics": {
+        "amount_max": 4.7
+      },
+      "split": "development"
+    },
+    {
+      "id": "metric-decimal-nunique",
+      "family": "dataset-decimal",
+      "category": "metric",
+      "values": [
+        0.1,
+        0.2,
+        0.3,
+        1.2,
+        4.7
+      ],
+      "request": "计算amount列的不同非空值数量，忽略缺失值，只回答所需指标。",
+      "metrics": {
+        "amount_nunique": 5
+      },
+      "split": "development"
+    },
+    {
+      "id": "metric-duplicate-mean",
+      "family": "dataset-duplicate",
+      "category": "metric",
+      "values": [
+        2,
+        2,
+        8,
+        8,
+        8
+      ],
+      "request": "计算amount列的均值，忽略缺失值，只回答所需指标。",
+      "metrics": {
+        "amount_mean": 5.6
+      },
+      "split": "heldout"
+    },
+    {
+      "id": "metric-duplicate-sum",
+      "family": "dataset-duplicate",
+      "category": "metric",
+      "values": [
+        2,
+        2,
+        8,
+        8,
+        8
+      ],
+      "request": "计算amount列的合计，忽略缺失值，只回答所需指标。",
+      "metrics": {
+        "amount_sum": 28
+      },
+      "split": "heldout"
+    },
+    {
+      "id": "metric-duplicate-count",
+      "family": "dataset-duplicate",
+      "category": "metric",
+      "values": [
+        2,
+        2,
+        8,
+        8,
+        8
+      ],
+      "request": "计算amount列的非空数量，忽略缺失值，只回答所需指标。",
+      "metrics": {
+        "amount_count": 5
+      },
+      "split": "heldout"
+    },
+    {
+      "id": "metric-duplicate-median",
+      "family": "dataset-duplicate",
+      "category": "metric",
+      "values": [
+        2,
+        2,
+        8,
+        8,
+        8
+      ],
+      "request": "计算amount列的中位数，忽略缺失值，只回答所需指标。",
+      "metrics": {
+        "amount_median": 8
+      },
+      "split": "heldout"
+    },
+    {
+      "id": "metric-duplicate-min",
+      "family": "dataset-duplicate",
+      "category": "metric",
+      "values": [
+        2,
+        2,
+        8,
+        8,
+        8
+      ],
+      "request": "计算amount列的最小值，忽略缺失值，只回答所需指标。",
+      "metrics": {
+        "amount_min": 2
+      },
+      "split": "heldout"
+    },
+    {
+      "id": "metric-duplicate-max",
+      "family": "dataset-duplicate",
+      "category": "metric",
+      "values": [
+        2,
+        2,
+        8,
+        8,
+        8
+      ],
+      "request": "计算amount列的最大值，忽略缺失值，只回答所需指标。",
+      "metrics": {
+        "amount_max": 8
+      },
+      "split": "heldout"
+    },
+    {
+      "id": "metric-duplicate-nunique",
+      "family": "dataset-duplicate",
+      "category": "metric",
+      "values": [
+        2,
+        2,
+        8,
+        8,
+        8
+      ],
+      "request": "计算amount列的不同非空值数量，忽略缺失值，只回答所需指标。",
+      "metrics": {
+        "amount_nunique": 2
+      },
+      "split": "heldout"
+    },
+    {
+      "id": "metric-missing-mean",
+      "family": "dataset-missing",
+      "category": "metric",
+      "values": [
+        null,
+        2,
+        null,
+        4,
+        9
+      ],
+      "request": "计算amount列的均值，忽略缺失值，只回答所需指标。",
+      "metrics": {
+        "amount_mean": 5
+      },
+      "split": "validation"
+    },
+    {
+      "id": "metric-missing-sum",
+      "family": "dataset-missing",
+      "category": "metric",
+      "values": [
+        null,
+        2,
+        null,
+        4,
+        9
+      ],
+      "request": "计算amount列的合计，忽略缺失值，只回答所需指标。",
+      "metrics": {
+        "amount_sum": 15
+      },
+      "split": "validation"
+    },
+    {
+      "id": "metric-missing-count",
+      "family": "dataset-missing",
+      "category": "metric",
+      "values": [
+        null,
+        2,
+        null,
+        4,
+        9
+      ],
+      "request": "计算amount列的非空数量，忽略缺失值，只回答所需指标。",
+      "metrics": {
+        "amount_count": 3
+      },
+      "split": "validation"
+    },
+    {
+      "id": "metric-missing-median",
+      "family": "dataset-missing",
+      "category": "metric",
+      "values": [
+        null,
+        2,
+        null,
+        4,
+        9
+      ],
+      "request": "计算amount列的中位数，忽略缺失值，只回答所需指标。",
+      "metrics": {
+        "amount_median": 4
+      },
+      "split": "validation"
+    },
+    {
+      "id": "metric-missing-min",
+      "family": "dataset-missing",
+      "category": "metric",
+      "values": [
+        null,
+        2,
+        null,
+        4,
+        9
+      ],
+      "request": "计算amount列的最小值，忽略缺失值，只回答所需指标。",
+      "metrics": {
+        "amount_min": 2
+      },
+      "split": "validation"
+    },
+    {
+      "id": "metric-missing-max",
+      "family": "dataset-missing",
+      "category": "metric",
+      "values": [
+        null,
+        2,
+        null,
+        4,
+        9
+      ],
+      "request": "计算amount列的最大值，忽略缺失值，只回答所需指标。",
+      "metrics": {
+        "amount_max": 9
+      },
+      "split": "validation"
+    },
+    {
+      "id": "metric-missing-nunique",
+      "family": "dataset-missing",
+      "category": "metric",
+      "values": [
+        null,
+        2,
+        null,
+        4,
+        9
+      ],
+      "request": "计算amount列的不同非空值数量，忽略缺失值，只回答所需指标。",
+      "metrics": {
+        "amount_nunique": 3
+      },
+      "split": "validation"
+    },
+    {
+      "id": "sql-orders-0",
+      "family": "sql-orders",
+      "category": "sql",
+      "request": "查询 Olist 的已交付订单数。。只返回最终结论。",
+      "sql": "SELECT COUNT(DISTINCT o.order_id) FROM olist.orders o JOIN olist.customers c ON c.customer_id=o.customer_id  WHERE o.order_status='delivered'",
+      "metric": "delivered_order_count",
+      "split": "development"
+    },
+    {
+      "id": "sql-orders-1",
+      "family": "sql-orders",
+      "category": "sql",
+      "request": "查询 Olist 的已交付订单数。只看2017年购买的订单。只返回最终结论。",
+      "sql": "SELECT COUNT(DISTINCT o.order_id) FROM olist.orders o JOIN olist.customers c ON c.customer_id=o.customer_id  WHERE o.order_status='delivered' AND o.order_purchase_timestamp>='2017-01-01' AND o.order_purchase_timestamp<'2018-01-01'",
+      "metric": "delivered_order_count",
+      "split": "development"
+    },
+    {
+      "id": "sql-orders-2",
+      "family": "sql-orders",
+      "category": "sql",
+      "request": "查询 Olist 的已交付订单数。只看客户所在州为SP的订单。只返回最终结论。",
+      "sql": "SELECT COUNT(DISTINCT o.order_id) FROM olist.orders o JOIN olist.customers c ON c.customer_id=o.customer_id  WHERE o.order_status='delivered' AND c.customer_state='SP'",
+      "metric": "delivered_order_count",
+      "split": "development"
+    },
+    {
+      "id": "sql-orders-3",
+      "family": "sql-orders",
+      "category": "sql",
+      "request": "查询 Olist 的已交付订单数。只看2017年1月购买的订单。只返回最终结论。",
+      "sql": "SELECT COUNT(DISTINCT o.order_id) FROM olist.orders o JOIN olist.customers c ON c.customer_id=o.customer_id  WHERE o.order_status='delivered' AND o.order_purchase_timestamp>='2017-01-01' AND o.order_purchase_timestamp<'2017-02-01'",
+      "metric": "delivered_order_count",
+      "split": "development"
+    },
+    {
+      "id": "sql-gmv-0",
+      "family": "sql-gmv",
+      "category": "sql",
+      "request": "查询 Olist 的已交付商品成交额，不含运费。。只返回最终结论。",
+      "sql": "SELECT SUM(i.price) FROM olist.orders o JOIN olist.customers c ON c.customer_id=o.customer_id JOIN olist.order_items i ON i.order_id=o.order_id WHERE o.order_status='delivered'",
+      "metric": "delivered_item_gmv",
+      "split": "validation"
+    },
+    {
+      "id": "sql-gmv-1",
+      "family": "sql-gmv",
+      "category": "sql",
+      "request": "查询 Olist 的已交付商品成交额，不含运费。只看2017年购买的订单。只返回最终结论。",
+      "sql": "SELECT SUM(i.price) FROM olist.orders o JOIN olist.customers c ON c.customer_id=o.customer_id JOIN olist.order_items i ON i.order_id=o.order_id WHERE o.order_status='delivered' AND o.order_purchase_timestamp>='2017-01-01' AND o.order_purchase_timestamp<'2018-01-01'",
+      "metric": "delivered_item_gmv",
+      "split": "validation"
+    },
+    {
+      "id": "sql-gmv-2",
+      "family": "sql-gmv",
+      "category": "sql",
+      "request": "查询 Olist 的已交付商品成交额，不含运费。只看客户所在州为SP的订单。只返回最终结论。",
+      "sql": "SELECT SUM(i.price) FROM olist.orders o JOIN olist.customers c ON c.customer_id=o.customer_id JOIN olist.order_items i ON i.order_id=o.order_id WHERE o.order_status='delivered' AND c.customer_state='SP'",
+      "metric": "delivered_item_gmv",
+      "split": "validation"
+    },
+    {
+      "id": "sql-gmv-3",
+      "family": "sql-gmv",
+      "category": "sql",
+      "request": "查询 Olist 的已交付商品成交额，不含运费。只看2017年1月购买的订单。只返回最终结论。",
+      "sql": "SELECT SUM(i.price) FROM olist.orders o JOIN olist.customers c ON c.customer_id=o.customer_id JOIN olist.order_items i ON i.order_id=o.order_id WHERE o.order_status='delivered' AND o.order_purchase_timestamp>='2017-01-01' AND o.order_purchase_timestamp<'2017-02-01'",
+      "metric": "delivered_item_gmv",
+      "split": "validation"
+    },
+    {
+      "id": "sql-payments-0",
+      "family": "sql-payments",
+      "category": "sql",
+      "request": "查询 Olist 的已交付订单支付额。。只返回最终结论。",
+      "sql": "SELECT SUM(p.payment_value) FROM olist.orders o JOIN olist.customers c ON c.customer_id=o.customer_id JOIN olist.order_payments p ON p.order_id=o.order_id WHERE o.order_status='delivered'",
+      "metric": "delivered_payment_total",
+      "split": "validation"
+    },
+    {
+      "id": "sql-payments-1",
+      "family": "sql-payments",
+      "category": "sql",
+      "request": "查询 Olist 的已交付订单支付额。只看2017年购买的订单。只返回最终结论。",
+      "sql": "SELECT SUM(p.payment_value) FROM olist.orders o JOIN olist.customers c ON c.customer_id=o.customer_id JOIN olist.order_payments p ON p.order_id=o.order_id WHERE o.order_status='delivered' AND o.order_purchase_timestamp>='2017-01-01' AND o.order_purchase_timestamp<'2018-01-01'",
+      "metric": "delivered_payment_total",
+      "split": "validation"
+    },
+    {
+      "id": "sql-payments-2",
+      "family": "sql-payments",
+      "category": "sql",
+      "request": "查询 Olist 的已交付订单支付额。只看客户所在州为SP的订单。只返回最终结论。",
+      "sql": "SELECT SUM(p.payment_value) FROM olist.orders o JOIN olist.customers c ON c.customer_id=o.customer_id JOIN olist.order_payments p ON p.order_id=o.order_id WHERE o.order_status='delivered' AND c.customer_state='SP'",
+      "metric": "delivered_payment_total",
+      "split": "validation"
+    },
+    {
+      "id": "sql-payments-3",
+      "family": "sql-payments",
+      "category": "sql",
+      "request": "查询 Olist 的已交付订单支付额。只看2017年1月购买的订单。只返回最终结论。",
+      "sql": "SELECT SUM(p.payment_value) FROM olist.orders o JOIN olist.customers c ON c.customer_id=o.customer_id JOIN olist.order_payments p ON p.order_id=o.order_id WHERE o.order_status='delivered' AND o.order_purchase_timestamp>='2017-01-01' AND o.order_purchase_timestamp<'2017-02-01'",
+      "metric": "delivered_payment_total",
+      "split": "validation"
+    },
+    {
+      "id": "sql-customers-0",
+      "family": "sql-customers",
+      "category": "sql",
+      "request": "查询 Olist 的已交付订单独立客户数，按customer_unique_id去重。。只返回最终结论。",
+      "sql": "SELECT COUNT(DISTINCT c.customer_unique_id) FROM olist.orders o JOIN olist.customers c ON c.customer_id=o.customer_id  WHERE o.order_status='delivered'",
+      "metric": "delivered_customer_count",
+      "split": "validation"
+    },
+    {
+      "id": "sql-customers-1",
+      "family": "sql-customers",
+      "category": "sql",
+      "request": "查询 Olist 的已交付订单独立客户数，按customer_unique_id去重。只看2017年购买的订单。只返回最终结论。",
+      "sql": "SELECT COUNT(DISTINCT c.customer_unique_id) FROM olist.orders o JOIN olist.customers c ON c.customer_id=o.customer_id  WHERE o.order_status='delivered' AND o.order_purchase_timestamp>='2017-01-01' AND o.order_purchase_timestamp<'2018-01-01'",
+      "metric": "delivered_customer_count",
+      "split": "validation"
+    },
+    {
+      "id": "sql-customers-2",
+      "family": "sql-customers",
+      "category": "sql",
+      "request": "查询 Olist 的已交付订单独立客户数，按customer_unique_id去重。只看客户所在州为SP的订单。只返回最终结论。",
+      "sql": "SELECT COUNT(DISTINCT c.customer_unique_id) FROM olist.orders o JOIN olist.customers c ON c.customer_id=o.customer_id  WHERE o.order_status='delivered' AND c.customer_state='SP'",
+      "metric": "delivered_customer_count",
+      "split": "validation"
+    },
+    {
+      "id": "sql-customers-3",
+      "family": "sql-customers",
+      "category": "sql",
+      "request": "查询 Olist 的已交付订单独立客户数，按customer_unique_id去重。只看2017年1月购买的订单。只返回最终结论。",
+      "sql": "SELECT COUNT(DISTINCT c.customer_unique_id) FROM olist.orders o JOIN olist.customers c ON c.customer_id=o.customer_id  WHERE o.order_status='delivered' AND o.order_purchase_timestamp>='2017-01-01' AND o.order_purchase_timestamp<'2017-02-01'",
+      "metric": "delivered_customer_count",
+      "split": "validation"
+    },
+    {
+      "id": "sql-aov-0",
+      "family": "sql-aov",
+      "category": "sql",
+      "request": "查询 Olist 的已交付商品客单价，不含运费。。只返回最终结论。",
+      "sql": "SELECT SUM(i.price)/NULLIF(COUNT(DISTINCT o.order_id),0) FROM olist.orders o JOIN olist.customers c ON c.customer_id=o.customer_id JOIN olist.order_items i ON i.order_id=o.order_id WHERE o.order_status='delivered'",
+      "metric": "delivered_item_aov",
+      "split": "heldout"
+    },
+    {
+      "id": "sql-aov-1",
+      "family": "sql-aov",
+      "category": "sql",
+      "request": "查询 Olist 的已交付商品客单价，不含运费。只看2017年购买的订单。只返回最终结论。",
+      "sql": "SELECT SUM(i.price)/NULLIF(COUNT(DISTINCT o.order_id),0) FROM olist.orders o JOIN olist.customers c ON c.customer_id=o.customer_id JOIN olist.order_items i ON i.order_id=o.order_id WHERE o.order_status='delivered' AND o.order_purchase_timestamp>='2017-01-01' AND o.order_purchase_timestamp<'2018-01-01'",
+      "metric": "delivered_item_aov",
+      "split": "heldout"
+    },
+    {
+      "id": "sql-aov-2",
+      "family": "sql-aov",
+      "category": "sql",
+      "request": "查询 Olist 的已交付商品客单价，不含运费。只看客户所在州为SP的订单。只返回最终结论。",
+      "sql": "SELECT SUM(i.price)/NULLIF(COUNT(DISTINCT o.order_id),0) FROM olist.orders o JOIN olist.customers c ON c.customer_id=o.customer_id JOIN olist.order_items i ON i.order_id=o.order_id WHERE o.order_status='delivered' AND c.customer_state='SP'",
+      "metric": "delivered_item_aov",
+      "split": "heldout"
+    },
+    {
+      "id": "sql-aov-3",
+      "family": "sql-aov",
+      "category": "sql",
+      "request": "查询 Olist 的已交付商品客单价，不含运费。只看2017年1月购买的订单。只返回最终结论。",
+      "sql": "SELECT SUM(i.price)/NULLIF(COUNT(DISTINCT o.order_id),0) FROM olist.orders o JOIN olist.customers c ON c.customer_id=o.customer_id JOIN olist.order_items i ON i.order_id=o.order_id WHERE o.order_status='delivered' AND o.order_purchase_timestamp>='2017-01-01' AND o.order_purchase_timestamp<'2017-02-01'",
+      "metric": "delivered_item_aov",
+      "split": "heldout"
+    },
+    {
+      "id": "file-positive-range",
+      "family": "dataset-positive",
+      "category": "file",
+      "values": [
+        10,
+        20,
+        30,
+        50,
+        90
+      ],
+      "request": "同时计算amount最小值和最大值，忽略缺失值，按完整数据计算。",
+      "metrics": {
+        "amount_min": 10,
+        "amount_max": 90
+      },
+      "split": "development"
+    },
+    {
+      "id": "file-positive-dispersion",
+      "family": "dataset-positive",
+      "category": "file",
+      "values": [
+        10,
+        20,
+        30,
+        50,
+        90
+      ],
+      "request": "计算amount样本标准差，忽略缺失值，按完整数据计算。",
+      "metrics": {
+        "amount_std": 31.622776601683793
+      },
+      "split": "development"
+    },
+    {
+      "id": "file-positive-filtered",
+      "family": "dataset-positive",
+      "category": "file",
+      "values": [
+        10,
+        20,
+        30,
+        50,
+        90
+      ],
+      "request": "只保留amount大于2的记录，计算amount合计，忽略缺失值，按完整数据计算。",
+      "metrics": {
+        "amount_sum": 200
+      },
+      "split": "development"
+    },
+    {
+      "id": "file-negative-range",
+      "family": "dataset-negative",
+      "category": "file",
+      "values": [
+        -10,
+        -2,
+        0,
+        4,
+        8
+      ],
+      "request": "同时计算amount最小值和最大值，忽略缺失值，按完整数据计算。",
+      "metrics": {
+        "amount_min": -10,
+        "amount_max": 8
+      },
+      "split": "validation"
+    },
+    {
+      "id": "file-negative-dispersion",
+      "family": "dataset-negative",
+      "category": "file",
+      "values": [
+        -10,
+        -2,
+        0,
+        4,
+        8
+      ],
+      "request": "计算amount样本标准差，忽略缺失值，按完整数据计算。",
+      "metrics": {
+        "amount_std": 6.782329983125268
+      },
+      "split": "validation"
+    },
+    {
+      "id": "file-negative-filtered",
+      "family": "dataset-negative",
+      "category": "file",
+      "values": [
+        -10,
+        -2,
+        0,
+        4,
+        8
+      ],
+      "request": "只保留amount大于2的记录，计算amount合计，忽略缺失值，按完整数据计算。",
+      "metrics": {
+        "amount_sum": 12
+      },
+      "split": "validation"
+    },
+    {
+      "id": "file-decimal-range",
+      "family": "dataset-decimal",
+      "category": "file",
+      "values": [
+        0.1,
+        0.2,
+        0.3,
+        1.2,
+        4.7
+      ],
+      "request": "同时计算amount最小值和最大值，忽略缺失值，按完整数据计算。",
+      "metrics": {
+        "amount_min": 0.1,
+        "amount_max": 4.7
+      },
+      "split": "development"
+    },
+    {
+      "id": "file-decimal-dispersion",
+      "family": "dataset-decimal",
+      "category": "file",
+      "values": [
+        0.1,
+        0.2,
+        0.3,
+        1.2,
+        4.7
+      ],
+      "request": "计算amount样本标准差，忽略缺失值，按完整数据计算。",
+      "metrics": {
+        "amount_std": 1.950640920313116
+      },
+      "split": "development"
+    },
+    {
+      "id": "file-decimal-filtered",
+      "family": "dataset-decimal",
+      "category": "file",
+      "values": [
+        0.1,
+        0.2,
+        0.3,
+        1.2,
+        4.7
+      ],
+      "request": "只保留amount大于2的记录，计算amount合计，忽略缺失值，按完整数据计算。",
+      "metrics": {
+        "amount_sum": 4.7
+      },
+      "split": "development"
+    },
+    {
+      "id": "file-duplicate-range",
+      "family": "dataset-duplicate",
+      "category": "file",
+      "values": [
+        2,
+        2,
+        8,
+        8,
+        8
+      ],
+      "request": "同时计算amount最小值和最大值，忽略缺失值，按完整数据计算。",
+      "metrics": {
+        "amount_min": 2,
+        "amount_max": 8
+      },
+      "split": "heldout"
+    },
+    {
+      "id": "file-duplicate-dispersion",
+      "family": "dataset-duplicate",
+      "category": "file",
+      "values": [
+        2,
+        2,
+        8,
+        8,
+        8
+      ],
+      "request": "计算amount样本标准差，忽略缺失值，按完整数据计算。",
+      "metrics": {
+        "amount_std": 3.286335345030997
+      },
+      "split": "heldout"
+    },
+    {
+      "id": "file-duplicate-filtered",
+      "family": "dataset-duplicate",
+      "category": "file",
+      "values": [
+        2,
+        2,
+        8,
+        8,
+        8
+      ],
+      "request": "只保留amount大于2的记录，计算amount合计，忽略缺失值，按完整数据计算。",
+      "metrics": {
+        "amount_sum": 24
+      },
+      "split": "heldout"
+    },
+    {
+      "id": "file-missing-range",
+      "family": "dataset-missing",
+      "category": "file",
+      "values": [
+        null,
+        2,
+        null,
+        4,
+        9
+      ],
+      "request": "同时计算amount最小值和最大值，忽略缺失值，按完整数据计算。",
+      "metrics": {
+        "amount_min": 2,
+        "amount_max": 9
+      },
+      "split": "validation"
+    },
+    {
+      "id": "file-missing-dispersion",
+      "family": "dataset-missing",
+      "category": "file",
+      "values": [
+        null,
+        2,
+        null,
+        4,
+        9
+      ],
+      "request": "计算amount样本标准差，忽略缺失值，按完整数据计算。",
+      "metrics": {
+        "amount_std": 3.605551275463989
+      },
+      "split": "validation"
+    },
+    {
+      "id": "file-missing-filtered",
+      "family": "dataset-missing",
+      "category": "file",
+      "values": [
+        null,
+        2,
+        null,
+        4,
+        9
+      ],
+      "request": "只保留amount大于2的记录，计算amount合计，忽略缺失值，按完整数据计算。",
+      "metrics": {
+        "amount_sum": 13
+      },
+      "split": "validation"
+    },
+    {
+      "id": "rag-0",
+      "family": "rag-rules-0",
+      "category": "rag",
+      "values": [
+        1,
+        2,
+        3
+      ],
+      "fact": "业务规则R0：对账周期为季度，金额列amount按完整文件求和。",
+      "request": "先检索知识库中的业务规则R0确认对账周期，再计算所选文件amount合计，回答周期和金额。",
+      "metrics": {
+        "amount_sum": 6
+      },
+      "expect_text": "季度",
+      "split": "development"
+    },
+    {
+      "id": "rag-1",
+      "family": "rag-rules-0",
+      "category": "rag",
+      "values": [
+        2,
+        3,
+        4
+      ],
+      "fact": "业务规则R1：对账周期为季度，金额列amount按完整文件求和。",
+      "request": "先检索知识库中的业务规则R1确认对账周期，再计算所选文件amount合计，回答周期和金额。",
+      "metrics": {
+        "amount_sum": 9
+      },
+      "expect_text": "季度",
+      "split": "development"
+    },
+    {
+      "id": "rag-2",
+      "family": "rag-rules-1",
+      "category": "rag",
+      "values": [
+        3,
+        4,
+        5
+      ],
+      "fact": "业务规则R2：对账周期为季度，金额列amount按完整文件求和。",
+      "request": "先检索知识库中的业务规则R2确认对账周期，再计算所选文件amount合计，回答周期和金额。",
+      "metrics": {
+        "amount_sum": 12
+      },
+      "expect_text": "季度",
+      "split": "development"
+    },
+    {
+      "id": "rag-3",
+      "family": "rag-rules-1",
+      "category": "rag",
+      "values": [
+        4,
+        5,
+        6
+      ],
+      "fact": "业务规则R3：对账周期为季度，金额列amount按完整文件求和。",
+      "request": "先检索知识库中的业务规则R3确认对账周期，再计算所选文件amount合计，回答周期和金额。",
+      "metrics": {
+        "amount_sum": 15
+      },
+      "expect_text": "季度",
+      "split": "development"
+    },
+    {
+      "id": "rag-4",
+      "family": "rag-rules-2",
+      "category": "rag",
+      "values": [
+        5,
+        6,
+        7
+      ],
+      "fact": "业务规则R4：对账周期为季度，金额列amount按完整文件求和。",
+      "request": "先检索知识库中的业务规则R4确认对账周期，再计算所选文件amount合计，回答周期和金额。",
+      "metrics": {
+        "amount_sum": 18
+      },
+      "expect_text": "季度",
+      "split": "development"
+    },
+    {
+      "id": "rag-5",
+      "family": "rag-rules-2",
+      "category": "rag",
+      "values": [
+        6,
+        7,
+        8
+      ],
+      "fact": "业务规则R5：对账周期为季度，金额列amount按完整文件求和。",
+      "request": "先检索知识库中的业务规则R5确认对账周期，再计算所选文件amount合计，回答周期和金额。",
+      "metrics": {
+        "amount_sum": 21
+      },
+      "expect_text": "季度",
+      "split": "development"
+    },
+    {
+      "id": "rag-6",
+      "family": "rag-rules-3",
+      "category": "rag",
+      "values": [
+        7,
+        8,
+        9
+      ],
+      "fact": "业务规则R6：对账周期为季度，金额列amount按完整文件求和。",
+      "request": "先检索知识库中的业务规则R6确认对账周期，再计算所选文件amount合计，回答周期和金额。",
+      "metrics": {
+        "amount_sum": 24
+      },
+      "expect_text": "季度",
+      "split": "heldout"
+    },
+    {
+      "id": "rag-7",
+      "family": "rag-rules-3",
+      "category": "rag",
+      "values": [
+        8,
+        9,
+        10
+      ],
+      "fact": "业务规则R7：对账周期为季度，金额列amount按完整文件求和。",
+      "request": "先检索知识库中的业务规则R7确认对账周期，再计算所选文件amount合计，回答周期和金额。",
+      "metrics": {
+        "amount_sum": 27
+      },
+      "expect_text": "季度",
+      "split": "heldout"
+    },
+    {
+      "id": "rag-8",
+      "family": "rag-rules-4",
+      "category": "rag",
+      "values": [
+        9,
+        10,
+        11
+      ],
+      "fact": "业务规则R8：对账周期为季度，金额列amount按完整文件求和。",
+      "request": "先检索知识库中的业务规则R8确认对账周期，再计算所选文件amount合计，回答周期和金额。",
+      "metrics": {
+        "amount_sum": 30
+      },
+      "expect_text": "季度",
+      "split": "validation"
+    },
+    {
+      "id": "rag-9",
+      "family": "rag-rules-4",
+      "category": "rag",
+      "values": [
+        10,
+        11,
+        12
+      ],
+      "fact": "业务规则R9：对账周期为季度，金额列amount按完整文件求和。",
+      "request": "先检索知识库中的业务规则R9确认对账周期，再计算所选文件amount合计，回答周期和金额。",
+      "metrics": {
+        "amount_sum": 33
+      },
+      "expect_text": "季度",
+      "split": "validation"
+    },
+    {
+      "id": "report-0",
+      "family": "report-style-0",
+      "category": "report",
+      "values": [
+        1,
+        2,
+        3
+      ],
+      "request": "根据所选文件计算amount合计，生成标题为“经营分析0”的HTML报告，保留可追溯来源。",
+      "metrics": {
+        "amount_sum": 6
+      },
+      "title": "经营分析0",
+      "followup": null,
+      "split": "development"
+    },
+    {
+      "id": "report-1",
+      "family": "report-style-0",
+      "category": "report",
+      "values": [
+        2,
+        3,
+        4
+      ],
+      "request": "根据所选文件计算amount合计，生成标题为“经营分析1”的HTML报告，保留可追溯来源。",
+      "metrics": {
+        "amount_sum": 9
+      },
+      "title": "经营分析1",
+      "followup": null,
+      "split": "development"
+    },
+    {
+      "id": "report-2",
+      "family": "report-style-1",
+      "category": "report",
+      "values": [
+        3,
+        4,
+        5
+      ],
+      "request": "根据所选文件计算amount合计，生成标题为“经营分析2”的HTML报告，保留可追溯来源。",
+      "metrics": {
+        "amount_sum": 12
+      },
+      "title": "经营分析2",
+      "followup": null,
+      "split": "heldout"
+    },
+    {
+      "id": "report-3",
+      "family": "report-style-1",
+      "category": "report",
+      "values": [
+        4,
+        5,
+        6
+      ],
+      "request": "根据所选文件计算amount合计，生成标题为“经营分析3”的HTML报告，保留可追溯来源。",
+      "metrics": {
+        "amount_sum": 15
+      },
+      "title": "经营分析3",
+      "followup": null,
+      "split": "heldout"
+    },
+    {
+      "id": "report-4",
+      "family": "report-style-2",
+      "category": "report",
+      "values": [
+        5,
+        6,
+        7
+      ],
+      "request": "根据所选文件计算amount合计，生成标题为“经营分析4”的HTML报告，保留可追溯来源。",
+      "metrics": {
+        "amount_sum": 18
+      },
+      "title": "经营分析4",
+      "followup": null,
+      "split": "validation"
+    },
+    {
+      "id": "report-5",
+      "family": "report-style-2",
+      "category": "report",
+      "values": [
+        6,
+        7,
+        8
+      ],
+      "request": "根据所选文件计算amount合计，生成标题为“经营分析5”的HTML报告，保留可追溯来源。",
+      "metrics": {
+        "amount_sum": 21
+      },
+      "title": "经营分析5",
+      "followup": "将报告标题改为“修订后的经营分析”，其他内容保留。",
+      "split": "validation"
+    },
+    {
+      "id": "report-6",
+      "family": "report-style-3",
+      "category": "report",
+      "values": [
+        7,
+        8,
+        9
+      ],
+      "request": "根据所选文件计算amount合计，生成标题为“经营分析6”的HTML报告，保留可追溯来源。",
+      "metrics": {
+        "amount_sum": 24
+      },
+      "title": "经营分析6",
+      "followup": "将报告标题改为“修订后的经营分析”，其他内容保留。",
+      "split": "heldout"
+    },
+    {
+      "id": "report-7",
+      "family": "report-style-3",
+      "category": "report",
+      "values": [
+        8,
+        9,
+        10
+      ],
+      "request": "根据所选文件计算amount合计，生成标题为“经营分析7”的HTML报告，保留可追溯来源。",
+      "metrics": {
+        "amount_sum": 27
+      },
+      "title": "经营分析7",
+      "followup": "将报告标题改为“修订后的经营分析”，其他内容保留。",
+      "split": "heldout"
+    },
+    {
+      "id": "report-8",
+      "family": "report-style-4",
+      "category": "report",
+      "values": [
+        9,
+        10,
+        11
+      ],
+      "request": "根据所选文件计算amount合计，生成标题为“经营分析8”的HTML报告，保留可追溯来源。",
+      "metrics": {
+        "amount_sum": 30
+      },
+      "title": "经营分析8",
+      "followup": "将报告标题改为“修订后的经营分析”，其他内容保留。",
+      "split": "development"
+    },
+    {
+      "id": "report-9",
+      "family": "report-style-4",
+      "category": "report",
+      "values": [
+        10,
+        11,
+        12
+      ],
+      "request": "根据所选文件计算amount合计，生成标题为“经营分析9”的HTML报告，保留可追溯来源。",
+      "metrics": {
+        "amount_sum": 33
+      },
+      "title": "经营分析9",
+      "followup": "将报告标题改为“修订后的经营分析”，其他内容保留。",
+      "split": "development"
+    },
+    {
+      "id": "clarify-0",
+      "family": "clarify-0",
+      "category": "clarification",
+      "request": "没有提供收入和成本，能否算毛利率？请先说明需要补充哪些数据。",
+      "expected_status": "waiting_user",
+      "split": "validation"
+    },
+    {
+      "id": "clarify-1",
+      "family": "clarify-1",
+      "category": "clarification",
+      "request": "请计算转化率，但我还未说明分子、分母，请先向我确认口径。",
+      "expected_status": "waiting_user",
+      "split": "heldout"
+    },
+    {
+      "id": "clarify-2",
+      "family": "clarify-2",
+      "category": "clarification",
+      "request": "我没上传文件，分析我的最新销售数据，请先询问数据来源。",
+      "expected_status": "waiting_user",
+      "split": "validation"
+    },
+    {
+      "id": "clarify-3",
+      "family": "clarify-3",
+      "category": "clarification",
+      "request": "请比较上月和本月，但未提供任何时间字段或数据，请先问我需要的材料。",
+      "expected_status": "waiting_user",
+      "split": "development"
+    },
+    {
+      "id": "clarify-4",
+      "family": "clarify-4",
+      "category": "clarification",
+      "request": "请分析客户复购率，但没有客户与订单标识，请先确认所需字段。",
+      "expected_status": "waiting_user",
+      "split": "validation"
+    },
+    {
+      "id": "clarify-5",
+      "family": "clarify-5",
+      "category": "clarification",
+      "request": "我要分析利润，成本是否含运费还不确定，请先询问统计口径。",
+      "expected_status": "waiting_user",
+      "split": "development"
+    },
+    {
+      "id": "clarify-6",
+      "family": "clarify-6",
+      "category": "clarification",
+      "request": "请做A/B实验结论，但实验组、对照组和样本尚未提供，请先询问。",
+      "expected_status": "waiting_user",
+      "split": "development"
+    },
+    {
+      "id": "clarify-7",
+      "family": "clarify-7",
+      "category": "clarification",
+      "request": "计算库存周转天数，暂未给库存和销货成本，请先问我缺少哪些输入。",
+      "expected_status": "waiting_user",
+      "split": "development"
+    },
+    {
+      "id": "clarify-8",
+      "family": "clarify-8",
+      "category": "clarification",
+      "request": "分析广告ROI，但未提供广告费和归因收入，请先澄清。",
+      "expected_status": "waiting_user",
+      "split": "validation"
+    },
+    {
+      "id": "clarify-9",
+      "family": "clarify-9",
+      "category": "clarification",
+      "request": "请预测下周销量，但历史销量尚未提供，请先说明数据需求并询问。",
+      "expected_status": "waiting_user",
+      "split": "validation"
+    }
+  ]
+}

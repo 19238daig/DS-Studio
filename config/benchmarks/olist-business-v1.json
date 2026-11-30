@@ -1,0 +1,23 @@
+{
+  "version": "olist-business-v1",
+  "source_id": "olist",
+  "cases": [
+    {"id":"orders", "request":"Olist 已交付订单数是多少？只给最终结论。", "sql":"SELECT count(*) FROM olist.orders WHERE order_status='delivered'"},
+    {"id":"customers", "request":"Olist 已交付订单独立客户数是多少？使用 customer_unique_id 去重，只给最终结论。", "sql":"SELECT count(DISTINCT c.customer_unique_id) FROM olist.customers c WHERE EXISTS (SELECT 1 FROM olist.orders o WHERE o.customer_id=c.customer_id AND o.order_status='delivered')"},
+    {"id":"item-gmv", "request":"已交付商品成交额是多少？只给最终结论。", "sql":"SELECT sum(price) FROM olist.order_items WHERE order_id IN (SELECT order_id FROM olist.orders WHERE order_status='delivered')"},
+    {"id":"payments", "request":"已交付订单支付额是多少？只给最终结论。", "sql":"SELECT sum(payment_value) FROM olist.order_payments WHERE order_id IN (SELECT order_id FROM olist.orders WHERE order_status='delivered')"},
+    {"id":"freight", "request":"已交付订单运费总额是多少？只给最终结论。", "sql":"SELECT sum(freight_value) FROM olist.order_items WHERE order_id IN (SELECT order_id FROM olist.orders WHERE order_status='delivered')"},
+    {"id":"aov", "request":"已交付商品客单价是多少？只给最终结论。", "sql":"SELECT avg(amount) FROM (SELECT sum(i.price) amount FROM olist.order_items i WHERE EXISTS (SELECT 1 FROM olist.orders o WHERE o.order_id=i.order_id AND o.order_status='delivered') GROUP BY i.order_id) q"},
+    {"id":"2017-gmv", "request":"2017年已交付商品成交额是多少？只给最终结论。", "sql":"SELECT sum(i.price) FROM olist.order_items i JOIN olist.orders o USING(order_id) WHERE o.order_status='delivered' AND o.order_purchase_timestamp >= '2017-01-01'::date AND o.order_purchase_timestamp < '2018-01-01'::date"},
+    {"id":"sp-orders", "request":"Olist 已交付订单数是多少？只看客户所在州为SP的订单，只给最终结论。", "sql":"SELECT count(*) FROM olist.orders o WHERE o.order_status='delivered' AND EXISTS (SELECT 1 FROM olist.customers c WHERE c.customer_id=o.customer_id AND c.customer_state='SP')", "agent_required":true}
+  ],
+  "report": {
+    "request":"基于 Olist 已交付订单，生成各客户州商品销售额 Top5 的 HTML 报告。不含运费；给出直接结论，包含可交互 SVG 横向条形图，不要原始明细表。",
+    "sql":"SELECT c.customer_state, sum(i.price) amount FROM olist.order_items i JOIN olist.orders o ON o.order_id=i.order_id JOIN olist.customers c ON c.customer_id=o.customer_id WHERE o.order_status='delivered' GROUP BY c.customer_state ORDER BY amount DESC, c.customer_state",
+    "top_n":5,
+    "edits":[
+      {"id":"top3", "request":"在刚才的报告上，把图表Top5改成Top3，并相应修改图表标题，其他内容保持不变，原报告保留。", "top_n":3},
+      {"id":"remove-quality", "request":"在刚才修改后的报告上，删除“数据质量与局限”模块，其他图表、结论和内容保持不变，保留已有报告版本。", "top_n":3, "quality_absent":true}
+    ]
+  }
+}

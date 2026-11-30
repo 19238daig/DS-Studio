@@ -22,7 +22,7 @@ from src.schemas import new_id, utcnow
 from src.storage import StoreError, TERMINAL, identifier
 
 KINDS = {'status', 'progress', 'verified_answer_segment', 'artifact_ready', 'final'}
-ROLES = {'main', 'analyst', 'report_designer'}
+ROLES = {'main', 'planner', 'retriever', 'sql_analyst', 'analyst', 'verifier', 'report_designer'}
 INDEX = struct.Struct('>QQ')  # sequence and byte offset, never a user path
 MAX_RECORD_BYTES = 512 * 1024
 MAX_JOURNAL_BYTES = 4 * 1024 * 1024
@@ -137,7 +137,9 @@ class StreamJournal:
         task = self.store.get_task(self.task_id)
         # Presence under Store.lock is sufficient here: session IDs are
         # immutable. Do not parse a potentially long chat history every 150 ms.
-        if not self.store.safe_path(f'state/sessions/{self.session_id}.json').is_file():
+        if self.store.platform:
+            self.store.get_session(self.session_id)
+        elif not self.store.safe_path(f'state/sessions/{self.session_id}.json').is_file():
             raise StoreError('Session not found', 404, 'not_found')
         if task['session_id'] != self.session_id:
             raise StoreError('任务流作用域不一致。', 404, 'not_found')
@@ -204,6 +206,18 @@ class StreamJournal:
             answer = (event['data'].get('answer', '') if event['kind'] == 'final' else
                       old.get('answer', '') + event['data']['text'])
             _atomic(checkpoint, {'seq': event['seq'], 'answer': answer[:65536]})
+        # Two observation events per task at most. Keep stream delivery independent
+        # of model streaming and only time content actually published to the user.
+        milestone = None
+        if event['kind'] == 'progress':
+            milestone = 'first_progress'
+        elif event['kind'] in {'verified_answer_segment','artifact_ready'} or (
+                event['kind']=='final' and event['data'].get('status')=='succeeded' and event['data'].get('answer')):
+            milestone = 'first_content'
+        if milestone:
+            path = self.directory / (milestone + '.json')
+            if not path.exists():
+                _atomic(path, event['created_at'])
         return event
 
     def checkpoint(self):
@@ -211,6 +225,16 @@ class StreamJournal:
         with self.store.lock, self.local_lock:
             self._assert_owner()
             return json.loads(path.read_text(encoding='utf-8')) if path.exists() else {'seq': 0, 'answer': ''}
+
+
+def stream_times(store, task):
+    directory = store.safe_path(f'state/streams/{identifier(task["session_id"])}/{identifier(task["task_id"])}')
+    times = {}
+    for name in ('first_progress','first_content'):
+        path = directory / (name + '.json')
+        if path.exists():
+            times[name] = json.loads(path.read_text(encoding='utf8'))
+    return times
 
 
 def publish(store, task_id: str, kind: str, *, role: str | None = None, **data):
@@ -266,7 +290,7 @@ def final_payload(store, task):
             'answer': _redact(store, answer) if status in {'succeeded', 'waiting_user'} else '',
             'error': _redact(store, task.get('error', '')) if status in {'failed', 'interrupted'} else '',
             'report_ids': list((task.get('result') or {}).get('report_ids', [])) if status == 'succeeded' else [],
-            'telemetry': summarize_task(task, store.list_events(task['task_id']))}
+            'telemetry': summarize_task(task, store.list_events(task['task_id']), settings=store.settings)}
 
 
 def finish(store, task_id):
@@ -287,8 +311,13 @@ def lifecycle_event(store, task_id, event_type, message='', **details):
         return publish(store, task_id, 'progress', role=role if role in ROLES else None,
                        stage='tool', text=message or '正在执行分析步骤。')
     messages = {
+        'workflow_planned': '已生成并验证任务计划。',
+        'node_started': '正在执行计划节点。', 'node_finished': '计划节点已完成。',
+        'node_failed': '计划节点执行失败，已保留记录。',
+        'repair_requested': '校验发现问题，正在定点修复。',
         'running': '已开始处理。', 'profiling': '正在准备所选数据。',
         'profile_ready': '所选数据已就绪。', 'agent_assigned': '已分配处理任务。',
+        'source_resolving': '正在识别本轮数据来源。', 'source_resolved': '已完成本轮来源判断。',
         'model_started': '正在理解请求与整理结果。', 'sql_started': '正在查询数据。',
         'sql_completed': '查询结果已完成验证。', 'analysis_ready': '分析结果已就绪。',
         'report_validation': '正在校验报告。', 'report_revision_prepared': '已锁定报告版本与修改范围。',

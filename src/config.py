@@ -8,6 +8,18 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 ROOT = Path(__file__).resolve().parents[1]
 
 class Settings(BaseSettings):
+    def __init__(self, **values):
+        # Explicit scratch workspaces are isolated by default. Environment-
+        # configured deployments (Settings() / DS_WORKSPACE) retain .env.
+        # Tests must opt into PostgreSQL explicitly and use a disposable DB.
+        requested = values.get('workspace')
+        if requested is not None and Path(requested).resolve() != ROOT:
+            values.setdefault('_env_file', None)
+            values.setdefault('platform_enabled', False)
+            values.setdefault('worker_mode', 'single')
+            values.setdefault('embedding_backend', 'local')
+        super().__init__(**values)
+
     model_config = SettingsConfigDict(env_file=ROOT / '.env', env_file_encoding='utf-8', extra='ignore', case_sensitive=False, populate_by_name=True)
     workspace: Path = Field(default=ROOT, validation_alias='DS_WORKSPACE')
     api_key: SecretStr = SecretStr('')
@@ -37,10 +49,36 @@ class Settings(BaseSettings):
     context_summary_trigger_tokens: int = Field(default=24000, ge=4000)
     context_summary_keep_messages: int = Field(default=6, ge=2, le=40)
     workflow_fast_paths: bool = True
+    auto_source_enabled: bool = True
+    auto_source_workspaces: str = ''
+    auto_source_router_model_enabled: bool = True
+    auto_source_router_timeout_seconds: int = Field(default=8, ge=2, le=30)
+    workflow_v2_enabled: bool = False
+    workflow_max_nodes: int = Field(default=8, ge=1, le=8)
+    workflow_max_parallel: int = Field(default=2, ge=1, le=2)
+    workflow_node_attempts: int = Field(default=2, ge=1, le=2)
+    workflow_max_model_calls: int = Field(default=12, ge=1, le=64)
+    workflow_token_budget: int = Field(default=160000, ge=1000)
+    workflow_timeout_seconds: int = Field(default=300, ge=10, le=3600)
+    workflow_checkpoint_backend: Literal['sqlite', 'postgres', 'off'] = 'sqlite'
+    workflow_role_profile: Literal['five', 'seven'] = 'seven'
+    planner_model: str = ''
+    retriever_model: str = ''
+    sql_analyst_model: str = ''
+    verifier_model: str = ''
+    planner_max_output_tokens: int = Field(default=8192, ge=512, le=32768)
+    retriever_max_output_tokens: int = Field(default=4096, ge=512, le=32768)
+    sql_analyst_max_output_tokens: int = Field(default=8192, ge=512, le=32768)
+    verifier_max_output_tokens: int = Field(default=8192, ge=512, le=32768)
     model_streaming_enabled: bool = True
     sse_stream_enabled: bool = True
     worker_concurrency: int = Field(default=1, ge=1, le=2)
+    worker_mode: Literal['single', 'leased'] = 'single'
+    worker_lease_seconds: int = Field(default=60, ge=6, le=600)
+    worker_max_attempts: int = Field(default=3, ge=1, le=10)
+    cluster_storage_id: str = ''
     worker_memory_reserve_mb: int = Field(default=1024, ge=256)
+    workspace_daily_task_limit: int = Field(default=0, ge=0)
     warm_executor: bool = False
     max_upload_bytes: int = Field(default=1024 * 1024 * 1024, gt=0)
     max_task_input_bytes: int = Field(default=1024 * 1024 * 1024, gt=0)
@@ -49,11 +87,41 @@ class Settings(BaseSettings):
     sandbox_timeout_seconds: int = Field(default=120, gt=0)
     sandbox_memory: str = '512m'
     sandbox_cpus: str = '1'
+    sandbox_shared_volume: str = ''
+    sandbox_shared_root: Path = Path('/sandbox')
     api_url: str = 'http://127.0.0.1:8000'
     embedding_backend: str = 'auto'
+    kb_background_indexing: bool = False
+    memory_experience_ttl_days: int = Field(default=90, ge=1, le=3650)
     reranker_model_path: str = ''
+    reranker_dtype: Literal['float16', 'float32'] = 'float16'
     ollama_url: str = 'http://localhost:11434'
     ollama_embed_model: str = 'bge-m3:latest'
+    # LLM-as-judge: empty model falls back to the main model. Only invoked
+    # explicitly (scripts/eval_live.py --judge), never inside request paths.
+    judge_model: str = ''
+    # OpenTelemetry: empty endpoint keeps tracing fully off. The standard
+    # OTEL_EXPORTER_OTLP_ENDPOINT env var is honored as a fallback.
+    otel_endpoint: str = ''
+    otel_service_name: str = 'ds-studio'
+    # JSON list of fallback providers, e.g. [{"base_url": "...", "api_key": "..."}].
+    # Primary provider is base_url/api_key; fallbacks are tried only on
+    # transient failures (timeout/429/5xx), preserving the primary model name.
+    llm_fallbacks: str = Field(default='', repr=False)
+    # JSON map model -> [input_usd_per_m, output_usd_per_m] overriding defaults.
+    pricing_overrides: str = ''
+    platform_enabled: bool = False
+    platform_db_host: str = ''
+    platform_db_port: int = 0
+    platform_db_name: str = ''
+    platform_db_user: str = ''
+    platform_db_password: SecretStr = SecretStr('')
+    mcp_workspace_id: str = 'default'
+    mcp_host: str = '127.0.0.1'
+    mcp_port: int = Field(default=8001, ge=1, le=65535)
+    mcp_issuer_url: str = ''
+    mcp_jwks_url: str = ''
+    mcp_resource_url: str = ''
     db_enabled: bool = False
     db_host: str = '127.0.0.1'
     db_port: int = Field(default=5432, ge=1, le=65535)

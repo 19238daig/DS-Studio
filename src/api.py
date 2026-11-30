@@ -34,14 +34,27 @@ class DatabasePreviewRequest(BaseModel):
     limit: int = Field(default=20, ge=1, le=50)
 
 
+class BusinessMetricRequest(BaseModel):
+    model_config = {'extra': 'forbid'}
+    metric_id: str
+    source_id: str = 'olist'
+    start_date: str | None = None
+    end_date: str | None = None
+
+
 def create_app(settings: Settings | None = None, *, frontend_dist: Path | None = None) -> FastAPI:
     store = Store(settings)
     services = Services(store)
 
     @asynccontextmanager
     async def lifespan(app):
+        if store.settings.worker_mode == 'leased':
+            from src.leases import LeaseQueue
+            LeaseQueue(store).verify_storage()
         store.refresh_kb()
         yield
+        from src import tracing
+        tracing.shutdown()
 
     application = FastAPI(title='DS Project API', version='1.0.0', lifespan=lifespan)
     application.state.store = store
@@ -63,7 +76,16 @@ def create_app(settings: Settings | None = None, *, frontend_dist: Path | None =
     @application.middleware('http')
     async def request_id(request, call_next):
         request.state.request_id = uuid4().hex
-        response = await call_next(request)
+        from src.tracing import request_context
+        carrier = {'request_id': request.state.request_id}
+        parent = request.headers.get('traceparent', '')
+        if __import__('re').fullmatch(r'[0-9a-f]{2}-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}', parent):
+            carrier['traceparent'] = parent
+        token = request_context.set(carrier)
+        try:
+            response = await call_next(request)
+        finally:
+            request_context.reset(token)
         response.headers['X-Request-ID'] = request.state.request_id
         response.headers['X-Content-Type-Options'] = 'nosniff'
         return response
@@ -90,12 +112,103 @@ def create_app(settings: Settings | None = None, *, frontend_dist: Path | None =
         return error(request, 422, 'validation_error', 'Invalid request parameters', details)
 
     prefix = '/api/v1'
+    from src.platform_api import register_platform, task_sources_visible
+    register_platform(application, store)
+    from src.channels.feishu.api import register as register_feishu
+    register_feishu(application, store)
+    from src.task_reviews import register_reviews
+    register_reviews(application, store, prefix)
+    from src.semantic_api import register_semantics
+    register_semantics(application, store, services, prefix)
+    from src.memory_api import register_memory
+    register_memory(application, store, prefix)
+
+    @application.get(prefix + '/engineering/capabilities')
+    def capabilities():
+        from src.engineering import capability_status
+        return capability_status(store)
+
+    @application.get(prefix + '/engineering/metrics')
+    def business_metrics(query: str = ''):
+        from src.semantic_api import visible_metrics
+        return {'items': visible_metrics(store, query)}
+
+    @application.post(prefix + '/sessions/{session_id}/metrics/query', status_code=202)
+    def query_business_metric(session_id: str, request: BusinessMetricRequest):
+        from src.semantic import compile_metric
+        from src.semantic_catalog import require_source
+        require_source(request.source_id)
+        compiled = compile_metric(request.metric_id, request.start_date, request.end_date)
+        sources, tables, _ = services.database_selection([request.source_id],
+            {request.source_id: compiled['metric']['tables']})
+        with store.lock:
+            store.get_session(session_id)
+            spec = TaskSpec(session_id=session_id, request='按标准口径查询：' + compiled['metric']['name'],
+                intent='business_metric', database_source_ids=sources, database_tables=tables,
+                constraints={'business_metric': request.model_dump(), 'database_sources_explicit': True,
+                             'database_tables_explicit': True})
+            task = store.create_task(spec, kind='business_metric')
+            return dict(task_id=task['task_id'], status=task['status'])
+
+    @application.get(prefix + '/engineering/observations')
+    def observations():
+        from src.engineering import task_observations
+        return task_observations(store)
+
+    @application.get(prefix + '/ready')
+    def ready():
+        from src.engineering import readiness
+        result = readiness(store)
+        return JSONResponse(status_code=200 if result['status'] == 'ready' else 503, content=result)
+
+    @application.get(prefix + '/engineering/deployment')
+    def deployment():
+        from src.engineering import deployment_status
+        return deployment_status(store)
+
+    @application.get(prefix + '/engineering/evaluations')
+    def evaluations():
+        tasks = [t for t in store.list_tasks() if t.get('kind') == 'benchmark'][-30:]
+        return {'items': [dict(task_id=t['task_id'], status=t['status'],
+            report=store.read_json(f'state/evaluations/{t["task_id"]}.json')) for t in reversed(tasks)]}
+
+    @application.get(prefix + '/engineering/business-evaluations')
+    def business_evaluations():
+        from src.business_evals import business_runs
+        return {'items': business_runs(store)}
+
+    @application.get(prefix + '/engineering/workflow-evaluations')
+    def workflow_evaluations():
+        # Only explicitly exported aggregate synthetic reports are public here.
+        # Private scratch Stores, prompts, credentials and task files stay out.
+        directory=Path(__file__).resolve().parents[1]/'config/benchmarks/results'
+        items=[]
+        for path in sorted(directory.glob('*.json'),reverse=True)[:30]:
+            if path.stat().st_size>100000: continue
+            value=json.loads(path.read_text(encoding='utf-8'))
+            if value.get('scope')=='synthetic_cases_only': items.append(value)
+        return {'items':sorted(items,key=lambda x:x['started_at'],reverse=True)}
+
+    @application.post(prefix + '/sessions/{session_id}/evaluations', status_code=202)
+    def evaluate(session_id: str, split: str = 'all'):
+        if split not in {'all', 'development', 'heldout'}:
+            raise StoreError('Unknown benchmark split', 422)
+        with store.lock:
+            store.get_session(session_id)
+            pending = next((t for t in store.list_tasks() if t.get('kind') == 'benchmark'
+                and t['session_id'] == session_id and t['status'] not in {'succeeded', 'failed', 'cancelled', 'interrupted'}), None)
+            if pending:
+                return dict(task_id=pending['task_id'], status=pending['status'])
+            spec = TaskSpec(session_id=session_id, request='运行离线组件回归基准', intent='benchmark',
+                constraints={'benchmark_split': split})
+            task = store.create_task(spec, kind='benchmark')
+            return dict(task_id=task['task_id'], status=task['status'])
 
     @application.get(prefix + '/health')
     def health():
-        worker = store.read_json('state/worker.json', {})
-        alive = bool(worker and time.time() - worker.get('heartbeat_epoch', 0) < 15)
-        return dict(status='ok', worker=dict(ready=alive, **worker), models_configured=bool(store.settings.api_key.get_secret_value()),
+        from src.leases import worker_status
+        worker = worker_status(store)
+        return dict(status='ok', worker=worker, models_configured=bool(store.settings.api_key.get_secret_value()),
                     streaming=dict(enabled=getattr(store.settings, 'sse_stream_enabled', False), protocol='sse-v1'),
                     sandbox_image=store.settings.docker_image,
                     database=dict(configured=bool(store.settings.db_enabled and store.settings.db_user and store.settings.db_password.get_secret_value())),
@@ -116,6 +229,8 @@ def create_app(settings: Settings | None = None, *, frontend_dist: Path | None =
         items = store.list_sessions()
         if summary:
             items = [{k:v for k,v in item.items() if k not in {'messages','tasks'}} for item in items]
+        elif store.platform:
+            items = [session_payload(item['session_id']) for item in items]
         return {'items': items}
 
     def session_payload(session_id: str) -> dict:
@@ -123,15 +238,27 @@ def create_app(settings: Settings | None = None, *, frontend_dist: Path | None =
             record = store.get_session(session_id)
             logs = []
             tasks = []
+            hidden = set()
             for tid in record.get('tasks', []):
                 item = store.get_task(tid)
+                if not task_sources_visible(item):
+                    hidden.add(tid)
+                    continue
                 tasks.append(item)
-                if item.get('kind', 'message') == 'message':
+                if item.get('kind', 'message') in {'message', 'semantic_query'}:
                     logs.append(dict(task_id=tid, question=item['spec']['request'],
                                      status=item['status'], created_at=item['created_at'],
-                                     telemetry=summarize_task(item, store.list_events(tid))))
+                                     source_resolution=item.get('source_resolution'),
+                                     telemetry=summarize_task(item, store.list_events(tid), settings=store.settings)))
             visible_tasks = [item['task_id'] for item in tasks if item.get('kind') != 'database_preview']
-            return dict(record, tasks=visible_tasks, question_logs=logs, report_versions=list_report_versions(store, session_id, tasks))
+            messages = [
+                dict(message, content='此任务使用的数据来源已不在当前授权范围内。', task_id=None)
+                if message.get('task_id') in hidden and message['role'] == 'assistant'
+                else dict(message, task_id=None) if message.get('task_id') in hidden else message
+                for message in record.get('messages', [])
+            ]
+            return dict(record, messages=messages, tasks=visible_tasks, question_logs=logs,
+                        report_versions=list_report_versions(store, session_id, tasks))
 
     @application.get(prefix + '/sessions/{session_id}', response_model=SessionResponse)
     def session(session_id: str):
@@ -205,7 +332,52 @@ def create_app(settings: Settings | None = None, *, frontend_dist: Path | None =
     def task(task_id: str):
         with store.lock:
             record = store.get_task(task_id)
-            return dict(record, telemetry=summarize_task(record, store.list_events(task_id)))
+            if record['spec'].get('constraints', {}).get('source_mode'):
+                private = {'source_actor_id', 'source_options', 'source_retry_selection', 'bound_sources'}
+                spec = {**record['spec'], 'constraints': {key: value for key, value in
+                        record['spec']['constraints'].items() if key not in private}}
+                record = {**record, 'spec': spec}
+            from src.task_stream import stream_times
+            return dict(record, telemetry=summarize_task(record, store.list_events(task_id), settings=store.settings,
+                                                        stream_times=stream_times(store,record)))
+
+    from src.api_contracts import WorkflowResponse
+
+    @application.post(prefix+'/sessions/{session_id}/after-sales-example')
+    def after_sales_example(session_id: str):
+        from src.file_domains import load_trial_files
+        return load_trial_files(store,session_id)
+
+    @application.get(prefix+'/tasks/{task_id}/policy-clause')
+    def policy_clause(task_id: str):
+        from fastapi.responses import PlainTextResponse
+        from src.file_domains import clause_for_task
+        record=store.get_task(task_id)
+        task=TaskSpec.model_validate(record['spec'])
+        binding=task.constraints.get('file_domain')
+        if not binding or record['status']!='succeeded':
+            raise StoreError('没有已交付的制度引用。',404,'policy_not_found')
+        _,policy=clause_for_task(store,task,binding)
+        return PlainTextResponse(policy['filename']+'\n'+policy['clause'],headers={'Cache-Control':'no-store'})
+
+    @application.get(prefix + '/tasks/{task_id}/workflow', response_model=WorkflowResponse | None)
+    def task_workflow(task_id: str):
+        from src.workflows.inspection import task_workflow as inspect_workflow
+        return inspect_workflow(store, task_id)
+
+    @application.get(prefix + '/tasks/{task_id}/nodes/{node_id}')
+    def workflow_node(task_id: str, node_id: str):
+        from src.storage import identifier
+        ledger = task_workflow(task_id)
+        node = (ledger or {}).get('nodes', {}).get(identifier(node_id))
+        if node is None:
+            raise StoreError('工作流节点不存在。', 404, 'not_found')
+        return node
+
+    @application.get(prefix + '/tasks/{task_id}/evidence')
+    def workflow_evidence(task_id: str):
+        from src.workflows.inspection import task_evidence
+        return task_evidence(store, task_id)
 
     @application.get(prefix + '/tasks/{task_id}/events', response_model=EventPageResponse)
     def events(task_id: str, after: int = Query(default=0, ge=0)):
@@ -317,6 +489,12 @@ def create_app(settings: Settings | None = None, *, frontend_dist: Path | None =
         task = store.get_task(artifact.task_id)
         if task['status'] not in {'succeeded', 'waiting_user'}:
             raise StoreError('Artifacts from unfinished or unsuccessful tasks are not available for download', 409, 'incomplete_artifact')
+        if artifact.kind == 'report':
+            from src.reporting import ReportService
+            ReportService(store).read_report(TaskSpec.model_validate(task['spec']), artifact_id)
+        elif task['spec'].get('database_source_ids'):
+            from src.semantic_graph import authorize_derived_artifact
+            authorize_derived_artifact(store, task, artifact)
         from src.chart_svg import chart_csp
         csp = ('sandbox allow-scripts; ' + chart_csp() if artifact.kind == 'report' and artifact.mime_type == 'text/html'
                else "sandbox; default-src 'none'")
@@ -372,6 +550,26 @@ def create_app(settings: Settings | None = None, *, frontend_dist: Path | None =
         service = memory_service(agent)
         return {'items': [x.model_dump() if hasattr(x, 'model_dump') else x for x in service.list(agent)] if service else [],
                 'ready': service is not None}
+
+    class MemoryInvalidation(BaseModel):
+        reason: str = Field(min_length=1, max_length=1000)
+
+    @application.post(prefix + '/memories/{agent}/{memory_id}/invalidate')
+    def invalidate_memory(agent: str, memory_id: str, body: MemoryInvalidation):
+        service = memory_service(agent)
+        service.invalidate(agent, memory_id, body.reason)
+        return {'status': 'invalidated'}
+
+    @application.get(prefix + '/sessions/{session_id}/knowledge-index')
+    def knowledge_index_status(session_id: str):
+        from src.knowledge_index import KnowledgeIndex
+        return KnowledgeIndex(store).status(session_id)
+
+    @application.post(prefix + '/sessions/{session_id}/knowledge-index', status_code=202)
+    def queue_knowledge_index(session_id: str):
+        from src.knowledge_index import KnowledgeIndex
+        task = KnowledgeIndex(store).enqueue(session_id, force=True)
+        return {'task_id': task['task_id'], 'status': task['status']}
 
     @application.delete(prefix + '/memories/{agent}/{memory_id}', status_code=204)
     def delete_memory(agent: str, memory_id: str):

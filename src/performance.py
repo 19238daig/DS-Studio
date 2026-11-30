@@ -47,15 +47,29 @@ def span(store, task_id: str, name: str, *, role: str | None = None, counters: d
     token = _PARENT.set(dict(span_id=identifier, task_id=task_id, root=store.root.resolve()))
     started = time.perf_counter()
     status = 'ok'
+    trace_id = None
+    from src import tracing
+    otel_attributes = {'task_id': task_id}
+    if role in {'main', 'analyst', 'report_designer'}:
+        otel_attributes['role'] = role
     try:
-        yield identifier
-    except BaseException:
-        status = 'error'
-        raise
+        carrier = (store.get_task(task_id).get('spec', {}).get('constraints', {}).get('request_trace') or {}) if name == 'task.execute' else None
+        with tracing.current_span(store.settings, name, attributes=otel_attributes, carrier=carrier) as otel:
+            trace_id = otel.trace_id
+            try:
+                yield identifier
+            except BaseException:
+                status = 'error'
+                raise
+            finally:
+                otel.set(duration_seconds=round(time.perf_counter()-started, 6),
+                         **_fields({**safe_fields, **(counters or {})}))
     finally:
         _PARENT.reset(token)
         details = dict(span_id=identifier, name=name, duration_seconds=round(time.perf_counter()-started, 6),
                        status=status, **_fields({**safe_fields, **(counters or {})}))
+        if trace_id:
+            details['trace_id'] = trace_id
         if parent and parent['task_id'] == task_id:
             details['parent_span_id'] = parent['span_id']
         if role in {'main', 'analyst', 'report_designer'}:

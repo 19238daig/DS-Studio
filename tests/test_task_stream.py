@@ -300,8 +300,11 @@ def test_real_http_first_event_heartbeat_disconnect_and_resume_do_not_restart_jo
             time.sleep(.01)
         assert server.started
         path = address + '/api/v1/tasks/' + task.task_id + '/stream'
+        # Measure server/SSE delivery, excluding Windows TLS trust-store/client
+        # initialization. Reuse one local client and never route via proxies.
+        client = httpx.Client(trust_env=False, timeout=4)
         started = time.monotonic()
-        with httpx.stream('GET', path, timeout=4) as response:
+        with client.stream('GET', path) as response:
             lines = response.iter_lines()
             while True:
                 line = next(lines)
@@ -318,12 +321,14 @@ def test_real_http_first_event_heartbeat_disconnect_and_resume_do_not_restart_jo
         assert not store.get_task(task.task_id)['cancel_requested']
         store.update_task(task.task_id, status='succeeded', final_response='verified final')
         final = finish(store, task.task_id)
-        replay = httpx.get(path, headers={'Last-Event-ID': str(progress['seq'])}, timeout=4)
+        replay = client.get(path, headers={'Last-Event-ID': str(progress['seq'])})
         values = frames(replay.text)
         assert [row['seq'] for row in values] == [final['seq']]
         assert values[-1]['data']['answer'] == 'verified final'
         assert store.get_task(task.task_id)['execution_id'] == 'one-existing-execution'
     finally:
+        if 'client' in locals():
+            client.close()
         server.should_exit = True
         thread.join(5)
         listener.close()

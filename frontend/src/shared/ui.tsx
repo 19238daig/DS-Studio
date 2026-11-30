@@ -3,8 +3,15 @@ import { ReloadOutlined } from '@ant-design/icons';
 import type { ReactNode } from 'react';
 import { ApiError } from './api/client';
 export const roleName = (role: string) =>
-  ({ main: '主 Agent', analyst: '数据分析 Agent', report_designer: '报告生成 Agent' })[role] ??
-  role;
+  ({
+    main: '主 Agent',
+    planner: '任务规划 Agent',
+    retriever: '知识检索 Agent',
+    sql_analyst: 'SQL 分析 Agent',
+    analyst: '数据分析 Agent',
+    verifier: '结果校验 Agent',
+    report_designer: '报告生成 Agent',
+  })[role] ?? role;
 export const stateName = (state: string) =>
   ({
     queued: '排队中',
@@ -58,7 +65,7 @@ export function ErrorNotice({ error, retry }: { error: unknown; retry?: () => vo
       }
       action={
         retry ? (
-          <Button onClick={retry} size="small" icon={<ReloadOutlined />}>
+          <Button onClick={retry} size="small" icon={<ReloadOutlined aria-hidden="true" />}>
             重试读取
           </Button>
         ) : undefined
@@ -85,6 +92,7 @@ export function Loading() {
 // Backend stage keys are produced in src/task_stream.py lifecycle_event and
 // the task record's stage field (src/agents.py); keep the two in sync.
 export const stageLabels: Record<string, string> = {
+  source_selection: '识别来源',
   queued: '排队中',
   starting: '正在启动',
   understanding: '理解需求',

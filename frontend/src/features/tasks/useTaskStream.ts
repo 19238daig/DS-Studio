@@ -67,7 +67,7 @@ export function useTaskStream(id: string | undefined, enabled: boolean, onFinal:
     let connection: EventSource | undefined;
     const connect = () => {
       if (!alive) return;
-      connection = new EventSource(streamURL(id, current.cursor));
+      connection = new EventSource(streamURL(id, current.cursor), { withCredentials: true });
       connection.onopen = () => {
         if (alive) setState((s) => ({ ...s, connected: true }));
       };

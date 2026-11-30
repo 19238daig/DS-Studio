@@ -24,6 +24,30 @@ class MessageRequest(Record):
     base_report_id: str | None = Field(default=None, min_length=1, max_length=80)
     database_source_ids: list[str] = Field(default_factory=list, max_length=10)
     database_tables: dict[str, list[str]] = Field(default_factory=dict)
+    source_mode: Literal['auto', 'manual', 'none'] | None = Field(default=None, exclude_if=lambda value: value is None)
+    source_choice_id: str | None = Field(default=None, min_length=1, max_length=80, exclude_if=lambda value: value is None)
+
+
+class ResolvedSource(Record):
+    id: str
+    name: str
+    kind: Literal['database', 'dataset', 'document']
+    tables: list[str] = Field(default_factory=list)
+
+
+class SourceChoice(Record):
+    id: str
+    label: str
+
+
+class SourceResolution(Record):
+    mode: Literal['auto', 'manual', 'none']
+    status: Literal['selected', 'no_data', 'needs_input']
+    reason: str
+    sources: list[ResolvedSource] = Field(default_factory=list)
+    choices: list[SourceChoice] = Field(default_factory=list)
+    release_id: str | None = None
+    elapsed_ms: float = 0
 
 class TaskSpec(Record):
     session_id: str
@@ -107,6 +131,17 @@ class ReportNarrative(BaseModel):
     summary: str = ''
     sections: list[ReportSection] = Field(default_factory=list, max_length=100)
     limitations: list[str] = Field(default_factory=list)
+
+
+class ReportCreateOptions(BaseModel):
+    """Small, typed contract for new reports; revisions use their own tool."""
+    model_config = ConfigDict(extra='forbid')
+    analysis_ids: list[str] | None = None
+    title: str | None = None
+    formats: list[Literal['html','xlsx']] | None = None
+    narrative: ReportNarrative | None = Field(default=None,
+        description='Omit to use the verified direct conclusions already registered by analysis tools. All custom statistics must use metric placeholders.')
+    layout: 'ReportLayout | None' = None
 
 
 class ReportTextReplacement(BaseModel):
@@ -205,7 +240,13 @@ class MemoryEntry(Record):
     content: str = Field(min_length=1, max_length=5000)
     scope: str = 'project'
     source_task_id: str | None = None
-    status: Literal['candidate', 'active', 'deleted'] = 'candidate'
+    source_execution_token: int | None = Field(default=None, ge=1)
+    status: Literal['candidate', 'active', 'superseded', 'expired', 'deleted'] = 'candidate'
+    memory_key: str | None = None
+    supersedes_id: str | None = None
+    expires_at: str | None = None
+    evidence_ids: list[str] = Field(default_factory=list)
+    invalidation_reason: str | None = None
     created_at: str = Field(default_factory=utcnow)
     updated_at: str = Field(default_factory=utcnow)
 

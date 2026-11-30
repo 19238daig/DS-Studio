@@ -1,7 +1,9 @@
 """Read-only per-question summaries rebuilt from the durable event journal."""
 from datetime import datetime, timezone
 
-ROLES = {'main': '主 Agent', 'analyst': '数据分析 Agent', 'report_designer': '报告生成 Agent'}
+ROLES = {'main': '主 Agent', 'planner': '任务规划 Agent', 'retriever': '知识检索 Agent',
+         'sql_analyst': 'SQL 分析 Agent', 'analyst': '数据分析 Agent',
+         'verifier': '结果校验 Agent', 'report_designer': '报告生成 Agent'}
 TERMINAL = {'succeeded', 'failed', 'cancelled', 'interrupted', 'waiting_user'}
 
 
@@ -15,7 +17,7 @@ def _date(value):
         return None
 
 
-def summarize_task(task: dict, events: list[dict], *, now=None) -> dict:
+def summarize_task(task: dict, events: list[dict], *, now=None, settings=None, stream_times=None) -> dict:
     """Count provider totals once; cache/reasoning details are subsets, not extras."""
     terminal = task.get('status') in TERMINAL
     end = _date(task.get('finished_at'))
@@ -28,6 +30,8 @@ def summarize_task(task: dict, events: list[dict], *, now=None) -> dict:
     seconds = lambda start, stop: round(max(0, (stop - start).total_seconds()), 3) if start and stop else None
     totals = dict(input_tokens=0, output_tokens=0, total_tokens=0)
     by_role, routes, seen_usage, calls, reported, failed_calls = {}, [], set(), set(), set(), set()
+    cost_by_model: dict[str, float] = {}
+    unpriced_models: set[str] = set()
     samples, legacy = 0, False
     for event in events:
         role, kind, call_id = event.get('role'), event.get('type'), event.get('call_id')
@@ -60,11 +64,30 @@ def summarize_task(task: dict, events: list[dict], *, now=None) -> dict:
                 by_role[role][key] += usage[key]
         if role in by_role:
             by_role[role]['usage_samples'] += 1
+        model = event.get('model') or ''
+        if model:
+            from src.pricing import estimate_cost
+            cost = estimate_cost(settings, model, usage['input_tokens'], usage['output_tokens'])
+            if cost is None:
+                unpriced_models.add(model)
+            else:
+                cost_by_model[model] = cost_by_model.get(model, 0.0) + cost
     missing = len(calls - reported)
     coverage = ('partial' if missing or failed_calls else 'recorded' if legacy else 'complete') if samples else 'unavailable'
+    deterministic = (task.get('status') == 'succeeded' and not calls and not samples and
+        (task.get('result') or {}).get('execution_mode') in {'catalog_metric', 'verified_report', 'semantic_query', 'semantic_file'})
+    if deterministic:
+        coverage = 'not_required'
+    cost_usd = round(sum(cost_by_model.values()), 6)
+    milestones = {key: seconds(created, _date((stream_times or {}).get(key))) for key in ('first_progress','first_content')}
     return dict(elapsed_seconds=seconds(created, end), execution_seconds=seconds(started, end),
+                first_progress_seconds=milestones['first_progress'],first_content_seconds=milestones['first_content'],
+                cost_usd=0.0 if deterministic else cost_usd if cost_by_model else None,
+                cost_by_model={model: round(value, 6) for model, value in sorted(cost_by_model.items())} or None,
+                cost_status='no_model_calls' if deterministic else ('partial' if unpriced_models or missing or failed_calls else 'estimate') if cost_by_model else 'unpriced' if unpriced_models else 'unavailable',
+                unpriced_models=sorted(unpriced_models), currency='USD', pricing_source='configured_overrides',
                 queue_seconds=seconds(created, started) if started else seconds(created, end) if task.get('status') == 'queued' else None,
                 finished=terminal,
-                **{key: value if samples else None for key, value in totals.items()},
+                **{key: value if samples or deterministic else None for key, value in totals.items()},
                 usage_status=coverage, usage_samples=samples, model_calls=len(calls),
                 unreported_calls=missing, agents=list(by_role), by_agent=list(by_role.values()), routes=routes)

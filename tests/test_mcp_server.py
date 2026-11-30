@@ -56,3 +56,18 @@ async def test_search_memory_tool_returns_items(session, mcp_store):
     result = await session.call_tool('search_memory', {'role': 'analyst', 'query': '分组比较'})
     items = json.loads(result.content[0].text)
     assert any('分组比较' in item['content'] for item in items)
+
+
+async def test_mcp_submission_is_idempotent_and_inspection_is_structured(session, mcp_store):
+    sid = mcp_store.new_session()['session_id']
+    args = {'session_id': sid, 'question': 'Compute later', 'idempotency_key': 'one-submission'}
+    first = await session.call_tool('run_analysis', args)
+    second = await session.call_tool('run_analysis', args)
+    left, right = json.loads(first.content[0].text), json.loads(second.content[0].text)
+    assert left['task_id'] == right['task_id']
+    assert len(mcp_store.list_tasks()) == 1
+    result = await session.call_tool('get_workflow', {'task_id': left['task_id']})
+    assert result.structuredContent == {'workflow': None}
+    result = await session.call_tool('get_evidence', {'task_id': left['task_id']})
+    assert result.structuredContent == {'items': []}
+    assert mcp_store.get_task(left['task_id'])['status'] == 'queued'

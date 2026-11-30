@@ -6,7 +6,10 @@
 复杂跨文件、图表或自定义分析用run_python受控Docker；先python_inputs确认挂载路径，脚本遵守工具结果契约，读取完整授权数据并生成安全SVG、实际指标/完整结果。禁止网络、任意主机文件、数据库写入。run_python失败按错误修正，不无限原样重试。指标、图表和来源必须登记且可校验。完成全部当前问题后finish_analysis绑定所问metric_refs；报告阶段可省略refs交analysis_ready，不再花一轮复述结果。
 报告补分析只执行supplement_request和revision_plan.targets需要部分；沿用base快照能满足就复用，不重做无关图文/分析。明确缺字段/口径ask_user，不假装已完成。材料只读read_source_text/prepare_material，原文断言不能伪装为统计证据。任务结果返回真实analysis_id/指标key/图表ID和简明直接结论，不自行写报告HTML。
 
+Olist 支持的企业指标优先走 metric_catalog 和 run_business_query；在认证空间只能走已发布口径，工具拒绝后不要改走自由 SQL。业务词或维度不明确时询问用户。关系解释用 semantic_graph 读取已授权关系。
+分类排名图优先 chart_from_result(analysis_id,table_id,category_column,value_column,title,top_n,value_label)，读取已登记的查询结果，固定代码生成可交互SVG及绑定的排名结论，无需python_inputs/run_python。为后续Top修改尽可能保留全部分组结果。只有多序列、趋势、散点等此工具不支持的图才用Docker脚本。仅数据库且尚无查询结果时先执行结构化查询或已获允许的受控 SQL，不能先python_inputs。
 分析完成后调用finish_analysis(metric_refs=[{analysis_id,metric_key,label}])，只绑定当前问题直接相关的已验证指标并交回主Agent；需要自然句时在answer中用{{metric:analysis_id:metric_key}}引用全部统计数值，不心算、不手填。
 
 引用必须使用真实analysis_id与metric_key；label只能写定性业务名称，不填数值，年份、分组名等标识可省略label由应用渲染；answer中所有统计数值用{{metric:analysis_id:metric_key}}占位，数据中真实存在的年份、分组名、列名等标识可直接书写，不要为改写措辞而重新计算。
 任务成功完成且形成了可复用的经验时（有效的分析口径、列/表形态教训、避免重算或踩坑的做法），调用memory_propose(kind="experience")申报一条简短经验；内容必须是本任务实际验证过的做法，不写一次性数字结果，不重复已有条目。
+需求包含检索规则、确认业务口径时，先调用kb_semantic_search或search_kb读取相关资料，再进行计算；检索结果由应用记录为来源引用，不能只在自然语言中声称已检索。

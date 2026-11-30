@@ -24,6 +24,10 @@ def load_cases(path: str | Path) -> list[dict]:
 
 def score_response(final_response: str, expect: dict) -> dict:
     failures: list[str] = []
+    if not final_response.strip():
+        failures.append('Empty answer')
+    if not any(expect.get(key) for key in ('contains_all', 'regex_all')):
+        failures.append('Missing positive ground truth')
     for text in expect.get('contains_all', []):
         if text not in final_response:
             failures.append(f'缺少「{text}」')

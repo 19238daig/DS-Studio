@@ -2,13 +2,23 @@ import type { components } from './generated';
 export type Session = components['schemas']['SessionResponse'];
 export type SessionMessage = components['schemas']['MessageResponse'];
 export type Task = components['schemas']['TaskResponse'];
+export type SourceResolution = components['schemas']['SourceResolution'];
 export type Telemetry = components['schemas']['TelemetryResponse'];
 export type Artifact = components['schemas']['ArtifactResponse'];
 export type DatabasePreview = components['schemas']['DatabasePreviewResponse'];
 export type Version = components['schemas']['ReportVersionResponse'] & {
   base_number?: number;
   created_at?: string;
+  diff?: ReportDiff | null;
 };
+
+export interface ReportDiff {
+  section_edits: { section_heading: string; operation: string }[];
+  text_fields_changed: string[];
+  chart_changes: { chart_id?: string; title?: string; top_n?: number }[];
+  changed_targets: string[];
+  base_version?: string;
+}
 export interface Profile {
   columns: string[];
   row_count: number;

@@ -5,12 +5,17 @@ export interface Draft {
   content: string;
   fileIds: string[];
   outputs: string[];
+  sourceMode?: 'auto' | 'manual' | 'none';
   sourceIds?: string[];
   tables?: Record<string, string[]>;
   base?: { id: string; label: string };
   replyTo?: string;
 }
 const fresh = (): Draft => ({ content: '', fileIds: [], outputs: [] });
+export function draftSourceMode(draft: Draft): NonNullable<Draft['sourceMode']> {
+  if (draft.sourceMode) return draft.sourceMode;
+  return draft.fileIds.length || draft.sourceIds !== undefined || draft.tables !== undefined ? 'manual' : 'auto';
+}
 interface UIState {
   drafts: Record<string, Draft>;
   chosen: Record<string, string>;
@@ -46,6 +51,16 @@ export const useUI = create<UIState>()(
     }),
     {
       name: 'ds-workbench-ui',
+      version: 1,
+      migrate: (persisted) => {
+        const data = persisted as Pick<UIState, 'drafts'>;
+        const drafts = Object.fromEntries(Object.entries(data?.drafts ?? {}).map(([id,d]) => {
+          const idle = !d.content.trim() && !d.base && !d.replyTo && !d.outputs.length;
+          if (idle && d.sourceMode !== 'none') return [id, fresh()];
+          return [id, d];
+        }));
+        return { drafts } as UIState;
+      },
       // Only composer drafts survive a reload; task selection and theme keep
       // their own storage paths.
       partialize: (s) => ({ drafts: s.drafts }) as UIState,

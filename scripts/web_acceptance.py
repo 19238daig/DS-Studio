@@ -22,6 +22,8 @@ from src.api import create_app
 
 
 def runner(task, store, event, cancelled):
+    if task.request == '按2025-08-31生效的售后制度，计算售后工单超时率':
+        return dispatch_task(task, store, event, cancelled)
     if store.get_task(task.task_id).get('kind') != 'message':
         return dispatch_task(task, store, event, cancelled)
     event('delegation', '主 Agent 将任务分配给数据分析 Agent', role='main', target='analyst')

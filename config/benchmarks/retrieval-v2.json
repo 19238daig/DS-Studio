@@ -1,0 +1,619 @@
+{
+  "version": "retrieval-v2",
+  "documents": {
+    "turnover": "库存周转率：销货成本除以平均库存余额。",
+    "gmv": "商品销售额：不包括运费与退款推断。",
+    "aov": "客单价：商品成交额除以有商品行的唯一订单数。",
+    "customer": "独立客户：按customer_unique_id去重。",
+    "payment": "支付金额：支付明细先按订单聚合。",
+    "timezone": "购买时间：采用购买时间左闭右开区间。",
+    "returns": "退货规则：退货记录与销售记录分开统计。",
+    "null": "缺失值：聚合时忽略缺失但披露缺失数量。",
+    "grain": "统计粒度：订单与商品行不能混为同一粒度。",
+    "cost": "成本口径：成本仅含已登记采购成本。",
+    "delivery": "交付周期：交付日期减购买日期。",
+    "privacy": "数据权限：仅允许当前空间授权的数据来源。"
+  },
+  "cases": [
+    {
+      "id": "turnover-0",
+      "family": "turnover",
+      "split": "development",
+      "query": "库存周转率如何定义",
+      "k": 5,
+      "qrels": {
+        "41127032f0459470a7e2833bd99eef82": 4
+      }
+    },
+    {
+      "id": "turnover-1",
+      "family": "turnover",
+      "split": "development",
+      "query": "请解释库存周转率口径",
+      "k": 5,
+      "qrels": {
+        "41127032f0459470a7e2833bd99eef82": 4
+      }
+    },
+    {
+      "id": "turnover-2",
+      "family": "turnover",
+      "split": "development",
+      "query": "库存周转率计算要注意什么",
+      "k": 5,
+      "qrels": {
+        "41127032f0459470a7e2833bd99eef82": 4
+      }
+    },
+    {
+      "id": "turnover-3",
+      "family": "turnover",
+      "split": "development",
+      "query": "我想了解库存周转率的规则",
+      "k": 5,
+      "qrels": {
+        "41127032f0459470a7e2833bd99eef82": 4
+      }
+    },
+    {
+      "id": "turnover-4",
+      "family": "turnover",
+      "split": "development",
+      "query": "库存周转率的业务定义是什么",
+      "k": 5,
+      "qrels": {
+        "41127032f0459470a7e2833bd99eef82": 4
+      }
+    },
+    {
+      "id": "gmv-0",
+      "family": "gmv",
+      "split": "heldout",
+      "query": "商品销售额如何定义",
+      "k": 5,
+      "qrels": {
+        "814ae6cbc169bbae1f740316c25a5eed": 4
+      }
+    },
+    {
+      "id": "gmv-1",
+      "family": "gmv",
+      "split": "heldout",
+      "query": "请解释商品销售额口径",
+      "k": 5,
+      "qrels": {
+        "814ae6cbc169bbae1f740316c25a5eed": 4
+      }
+    },
+    {
+      "id": "gmv-2",
+      "family": "gmv",
+      "split": "heldout",
+      "query": "商品销售额计算要注意什么",
+      "k": 5,
+      "qrels": {
+        "814ae6cbc169bbae1f740316c25a5eed": 4
+      }
+    },
+    {
+      "id": "gmv-3",
+      "family": "gmv",
+      "split": "heldout",
+      "query": "我想了解商品销售额的规则",
+      "k": 5,
+      "qrels": {
+        "814ae6cbc169bbae1f740316c25a5eed": 4
+      }
+    },
+    {
+      "id": "gmv-4",
+      "family": "gmv",
+      "split": "heldout",
+      "query": "商品销售额的业务定义是什么",
+      "k": 5,
+      "qrels": {
+        "814ae6cbc169bbae1f740316c25a5eed": 4
+      }
+    },
+    {
+      "id": "aov-0",
+      "family": "aov",
+      "split": "heldout",
+      "query": "客单价如何定义",
+      "k": 5,
+      "qrels": {
+        "870a58eae297caa22ceccc49ca02459d": 4
+      }
+    },
+    {
+      "id": "aov-1",
+      "family": "aov",
+      "split": "heldout",
+      "query": "请解释客单价口径",
+      "k": 5,
+      "qrels": {
+        "870a58eae297caa22ceccc49ca02459d": 4
+      }
+    },
+    {
+      "id": "aov-2",
+      "family": "aov",
+      "split": "heldout",
+      "query": "客单价计算要注意什么",
+      "k": 5,
+      "qrels": {
+        "870a58eae297caa22ceccc49ca02459d": 4
+      }
+    },
+    {
+      "id": "aov-3",
+      "family": "aov",
+      "split": "heldout",
+      "query": "我想了解客单价的规则",
+      "k": 5,
+      "qrels": {
+        "870a58eae297caa22ceccc49ca02459d": 4
+      }
+    },
+    {
+      "id": "aov-4",
+      "family": "aov",
+      "split": "heldout",
+      "query": "客单价的业务定义是什么",
+      "k": 5,
+      "qrels": {
+        "870a58eae297caa22ceccc49ca02459d": 4
+      }
+    },
+    {
+      "id": "customer-0",
+      "family": "customer",
+      "split": "heldout",
+      "query": "独立客户如何定义",
+      "k": 5,
+      "qrels": {
+        "eaacd9caa8e6bfd4577f974e421c791e": 4
+      }
+    },
+    {
+      "id": "customer-1",
+      "family": "customer",
+      "split": "heldout",
+      "query": "请解释独立客户口径",
+      "k": 5,
+      "qrels": {
+        "eaacd9caa8e6bfd4577f974e421c791e": 4
+      }
+    },
+    {
+      "id": "customer-2",
+      "family": "customer",
+      "split": "heldout",
+      "query": "独立客户计算要注意什么",
+      "k": 5,
+      "qrels": {
+        "eaacd9caa8e6bfd4577f974e421c791e": 4
+      }
+    },
+    {
+      "id": "customer-3",
+      "family": "customer",
+      "split": "heldout",
+      "query": "我想了解独立客户的规则",
+      "k": 5,
+      "qrels": {
+        "eaacd9caa8e6bfd4577f974e421c791e": 4
+      }
+    },
+    {
+      "id": "customer-4",
+      "family": "customer",
+      "split": "heldout",
+      "query": "独立客户的业务定义是什么",
+      "k": 5,
+      "qrels": {
+        "eaacd9caa8e6bfd4577f974e421c791e": 4
+      }
+    },
+    {
+      "id": "payment-0",
+      "family": "payment",
+      "split": "validation",
+      "query": "支付金额如何定义",
+      "k": 5,
+      "qrels": {
+        "643326ecf1f28eab589fc1f6b509081e": 4
+      }
+    },
+    {
+      "id": "payment-1",
+      "family": "payment",
+      "split": "validation",
+      "query": "请解释支付金额口径",
+      "k": 5,
+      "qrels": {
+        "643326ecf1f28eab589fc1f6b509081e": 4
+      }
+    },
+    {
+      "id": "payment-2",
+      "family": "payment",
+      "split": "validation",
+      "query": "支付金额计算要注意什么",
+      "k": 5,
+      "qrels": {
+        "643326ecf1f28eab589fc1f6b509081e": 4
+      }
+    },
+    {
+      "id": "payment-3",
+      "family": "payment",
+      "split": "validation",
+      "query": "我想了解支付金额的规则",
+      "k": 5,
+      "qrels": {
+        "643326ecf1f28eab589fc1f6b509081e": 4
+      }
+    },
+    {
+      "id": "payment-4",
+      "family": "payment",
+      "split": "validation",
+      "query": "支付金额的业务定义是什么",
+      "k": 5,
+      "qrels": {
+        "643326ecf1f28eab589fc1f6b509081e": 4
+      }
+    },
+    {
+      "id": "timezone-0",
+      "family": "timezone",
+      "split": "heldout",
+      "query": "购买时间如何定义",
+      "k": 5,
+      "qrels": {
+        "065407827c9f7d6e2ce59df4ef9712ef": 4
+      }
+    },
+    {
+      "id": "timezone-1",
+      "family": "timezone",
+      "split": "heldout",
+      "query": "请解释购买时间口径",
+      "k": 5,
+      "qrels": {
+        "065407827c9f7d6e2ce59df4ef9712ef": 4
+      }
+    },
+    {
+      "id": "timezone-2",
+      "family": "timezone",
+      "split": "heldout",
+      "query": "购买时间计算要注意什么",
+      "k": 5,
+      "qrels": {
+        "065407827c9f7d6e2ce59df4ef9712ef": 4
+      }
+    },
+    {
+      "id": "timezone-3",
+      "family": "timezone",
+      "split": "heldout",
+      "query": "我想了解购买时间的规则",
+      "k": 5,
+      "qrels": {
+        "065407827c9f7d6e2ce59df4ef9712ef": 4
+      }
+    },
+    {
+      "id": "timezone-4",
+      "family": "timezone",
+      "split": "heldout",
+      "query": "购买时间的业务定义是什么",
+      "k": 5,
+      "qrels": {
+        "065407827c9f7d6e2ce59df4ef9712ef": 4
+      }
+    },
+    {
+      "id": "returns-0",
+      "family": "returns",
+      "split": "development",
+      "query": "退货规则如何定义",
+      "k": 5,
+      "qrels": {
+        "49a0ca833b74fd3e6f209fcc0c98fde5": 4
+      }
+    },
+    {
+      "id": "returns-1",
+      "family": "returns",
+      "split": "development",
+      "query": "请解释退货规则口径",
+      "k": 5,
+      "qrels": {
+        "49a0ca833b74fd3e6f209fcc0c98fde5": 4
+      }
+    },
+    {
+      "id": "returns-2",
+      "family": "returns",
+      "split": "development",
+      "query": "退货规则计算要注意什么",
+      "k": 5,
+      "qrels": {
+        "49a0ca833b74fd3e6f209fcc0c98fde5": 4
+      }
+    },
+    {
+      "id": "returns-3",
+      "family": "returns",
+      "split": "development",
+      "query": "我想了解退货规则的规则",
+      "k": 5,
+      "qrels": {
+        "49a0ca833b74fd3e6f209fcc0c98fde5": 4
+      }
+    },
+    {
+      "id": "returns-4",
+      "family": "returns",
+      "split": "development",
+      "query": "退货规则的业务定义是什么",
+      "k": 5,
+      "qrels": {
+        "49a0ca833b74fd3e6f209fcc0c98fde5": 4
+      }
+    },
+    {
+      "id": "null-0",
+      "family": "null",
+      "split": "validation",
+      "query": "缺失值如何定义",
+      "k": 5,
+      "qrels": {
+        "8d12cd16501883316add3520c404013d": 4
+      }
+    },
+    {
+      "id": "null-1",
+      "family": "null",
+      "split": "validation",
+      "query": "请解释缺失值口径",
+      "k": 5,
+      "qrels": {
+        "8d12cd16501883316add3520c404013d": 4
+      }
+    },
+    {
+      "id": "null-2",
+      "family": "null",
+      "split": "validation",
+      "query": "缺失值计算要注意什么",
+      "k": 5,
+      "qrels": {
+        "8d12cd16501883316add3520c404013d": 4
+      }
+    },
+    {
+      "id": "null-3",
+      "family": "null",
+      "split": "validation",
+      "query": "我想了解缺失值的规则",
+      "k": 5,
+      "qrels": {
+        "8d12cd16501883316add3520c404013d": 4
+      }
+    },
+    {
+      "id": "null-4",
+      "family": "null",
+      "split": "validation",
+      "query": "缺失值的业务定义是什么",
+      "k": 5,
+      "qrels": {
+        "8d12cd16501883316add3520c404013d": 4
+      }
+    },
+    {
+      "id": "grain-0",
+      "family": "grain",
+      "split": "heldout",
+      "query": "统计粒度如何定义",
+      "k": 5,
+      "qrels": {
+        "31a9c10a1048e38648998eac425ed8bb": 4
+      }
+    },
+    {
+      "id": "grain-1",
+      "family": "grain",
+      "split": "heldout",
+      "query": "请解释统计粒度口径",
+      "k": 5,
+      "qrels": {
+        "31a9c10a1048e38648998eac425ed8bb": 4
+      }
+    },
+    {
+      "id": "grain-2",
+      "family": "grain",
+      "split": "heldout",
+      "query": "统计粒度计算要注意什么",
+      "k": 5,
+      "qrels": {
+        "31a9c10a1048e38648998eac425ed8bb": 4
+      }
+    },
+    {
+      "id": "grain-3",
+      "family": "grain",
+      "split": "heldout",
+      "query": "我想了解统计粒度的规则",
+      "k": 5,
+      "qrels": {
+        "31a9c10a1048e38648998eac425ed8bb": 4
+      }
+    },
+    {
+      "id": "grain-4",
+      "family": "grain",
+      "split": "heldout",
+      "query": "统计粒度的业务定义是什么",
+      "k": 5,
+      "qrels": {
+        "31a9c10a1048e38648998eac425ed8bb": 4
+      }
+    },
+    {
+      "id": "cost-0",
+      "family": "cost",
+      "split": "heldout",
+      "query": "成本口径如何定义",
+      "k": 5,
+      "qrels": {
+        "4d291fa9a61ea975026d14292cf8d122": 4
+      }
+    },
+    {
+      "id": "cost-1",
+      "family": "cost",
+      "split": "heldout",
+      "query": "请解释成本口径口径",
+      "k": 5,
+      "qrels": {
+        "4d291fa9a61ea975026d14292cf8d122": 4
+      }
+    },
+    {
+      "id": "cost-2",
+      "family": "cost",
+      "split": "heldout",
+      "query": "成本口径计算要注意什么",
+      "k": 5,
+      "qrels": {
+        "4d291fa9a61ea975026d14292cf8d122": 4
+      }
+    },
+    {
+      "id": "cost-3",
+      "family": "cost",
+      "split": "heldout",
+      "query": "我想了解成本口径的规则",
+      "k": 5,
+      "qrels": {
+        "4d291fa9a61ea975026d14292cf8d122": 4
+      }
+    },
+    {
+      "id": "cost-4",
+      "family": "cost",
+      "split": "heldout",
+      "query": "成本口径的业务定义是什么",
+      "k": 5,
+      "qrels": {
+        "4d291fa9a61ea975026d14292cf8d122": 4
+      }
+    },
+    {
+      "id": "delivery-0",
+      "family": "delivery",
+      "split": "heldout",
+      "query": "交付周期如何定义",
+      "k": 5,
+      "qrels": {
+        "44a122b056a480270f093df835833101": 4
+      }
+    },
+    {
+      "id": "delivery-1",
+      "family": "delivery",
+      "split": "heldout",
+      "query": "请解释交付周期口径",
+      "k": 5,
+      "qrels": {
+        "44a122b056a480270f093df835833101": 4
+      }
+    },
+    {
+      "id": "delivery-2",
+      "family": "delivery",
+      "split": "heldout",
+      "query": "交付周期计算要注意什么",
+      "k": 5,
+      "qrels": {
+        "44a122b056a480270f093df835833101": 4
+      }
+    },
+    {
+      "id": "delivery-3",
+      "family": "delivery",
+      "split": "heldout",
+      "query": "我想了解交付周期的规则",
+      "k": 5,
+      "qrels": {
+        "44a122b056a480270f093df835833101": 4
+      }
+    },
+    {
+      "id": "delivery-4",
+      "family": "delivery",
+      "split": "heldout",
+      "query": "交付周期的业务定义是什么",
+      "k": 5,
+      "qrels": {
+        "44a122b056a480270f093df835833101": 4
+      }
+    },
+    {
+      "id": "privacy-0",
+      "family": "privacy",
+      "split": "development",
+      "query": "数据权限如何定义",
+      "k": 5,
+      "qrels": {
+        "13ab22b094776b5691b2941e431143b7": 4
+      }
+    },
+    {
+      "id": "privacy-1",
+      "family": "privacy",
+      "split": "development",
+      "query": "请解释数据权限口径",
+      "k": 5,
+      "qrels": {
+        "13ab22b094776b5691b2941e431143b7": 4
+      }
+    },
+    {
+      "id": "privacy-2",
+      "family": "privacy",
+      "split": "development",
+      "query": "数据权限计算要注意什么",
+      "k": 5,
+      "qrels": {
+        "13ab22b094776b5691b2941e431143b7": 4
+      }
+    },
+    {
+      "id": "privacy-3",
+      "family": "privacy",
+      "split": "development",
+      "query": "我想了解数据权限的规则",
+      "k": 5,
+      "qrels": {
+        "13ab22b094776b5691b2941e431143b7": 4
+      }
+    },
+    {
+      "id": "privacy-4",
+      "family": "privacy",
+      "split": "development",
+      "query": "数据权限的业务定义是什么",
+      "k": 5,
+      "qrels": {
+        "13ab22b094776b5691b2941e431143b7": 4
+      }
+    }
+  ]
+}

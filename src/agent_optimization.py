@@ -67,25 +67,51 @@ class ContextPolicyMiddleware(AgentMiddleware):
         if mode == 'off':
             return handler(request)
         names = {tool_name(value) for value in request.tools}
-        common = {'ask_user', 'search_kb', 'memory_search', 'memory_propose', 'read_file'}
+        common = {'ask_user', 'search_kb', 'kb_semantic_search', 'metric_catalog', 'memory_search', 'memory_propose', 'consult_memory', 'read_file'}
         if self.role == 'main':
             keep = common | {'query_metric', 'query_database_metric', 'perform_task', 'finish_task',
                             'select_files', 'select_database_sources', 'file_catalog', 'database_sources',
                             'available_analyses', 'prepare_report_revision'}
-            if not getattr(self.runtime.store.settings, 'workflow_fast_paths', False):
+            if (not getattr(self.runtime.store.settings, 'workflow_fast_paths', False)
+                    and not getattr(self.runtime.store.settings, 'workflow_v2_enabled', False)):
                 keep.add('task')
         elif self.role == 'analyst':
-            keep = common | {'answer_metric', 'analyze_dataset', 'authorized_files', 'profile_dataset',
-                             'database_catalog', 'run_sql', 'run_sql_batch', 'python_inputs',
-                             'run_python', 'read_result_table', 'read_source_text', 'prepare_material', 'finish_analysis', 'answer_sql'}
+            keep = common | {'answer_metric', 'run_business_metric', 'run_business_query', 'semantic_graph', 'analyze_dataset', 'authorized_files', 'profile_dataset',
+                             'search_database_schema', 'database_catalog', 'run_sql', 'run_sql_batch', 'python_inputs',
+                             'run_python', 'chart_from_result', 'read_result_table', 'read_source_text', 'prepare_material', 'finish_analysis', 'answer_sql'}
+            if not (self.runtime.task.file_ids or self.runtime.analyses or self.runtime.allowed_analysis_ids):
+                keep -= {'python_inputs','run_python','chart_from_result'}
         else:
             keep = common | {'read_report', 'read_analysis', 'read_analyses', 'read_result_table',
                              'prepare_report_revision', 'request_analysis', 'report_options'}
             keep.add('apply_report_edit' if (self.runtime.revision_state or self.runtime.followup_report_edit)
                      else 'create_report')
         chosen = [value for value in request.tools if tool_name(value) in keep]
+        if self.runtime.task.constraints.get('semantic_release') and self.runtime.task.database_source_ids == ['olist']:
+            chosen = [value for value in chosen if tool_name(value) not in {
+                'run_sql', 'run_sql_batch', 'answer_sql', 'query_database_metric'}]
+        if self.role == 'main' and self.runtime.task.constraints.get('force_workflow'):
+            chosen = [value for value in chosen if tool_name(value) not in {
+                'query_metric', 'query_database_metric', 'query_metric_batch', 'task'}]
         if not chosen:  # Never accidentally hide all tools from an unknown API shape.
             chosen = request.tools
+        if self.role=='report_designer' and not getattr(self.runtime,'report_narrative_schema_requested',False):
+            from langchain_core.utils.function_calling import convert_to_openai_tool
+            thinned=[]
+            for value in chosen:
+                if tool_name(value)=='create_report':
+                    import copy
+                    value=copy.deepcopy(convert_to_openai_tool(value))
+                    options=value['function']['parameters']['properties']['options']
+                    options.get('properties',{}).pop('narrative',None)
+                    if 'required' in options:
+                        options['required']=[key for key in options['required'] if key!='narrative']
+                    value['function']['description']=(
+                        'Create a standard report using verified direct conclusions, with analysis_ids, title, formats and layout. '
+                        'Do not rewrite verified conclusions. For explicitly requested custom chapters, first call '
+                        'report_options(section="narrative") to load the custom prose contract.')
+                thinned.append(value)
+            chosen=thinned
         before, after = tool_chars(request.tools), tool_chars(chosen)
         self.runtime.event('context_payload', '已统计角色输入与工具定义', role=self.role,
             policy=mode, tool_count_before=len(request.tools), tool_count_after=len(chosen),

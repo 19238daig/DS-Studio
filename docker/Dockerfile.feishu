@@ -1,0 +1,6 @@
+# Build the normal application image before selecting the feishu profile.
+FROM ds-studio-app:local
+USER root
+RUN pip install --no-cache-dir 'lark-oapi==1.7.3'
+USER 1000:1000
+CMD ["python", "-m", "src.channels.feishu"]

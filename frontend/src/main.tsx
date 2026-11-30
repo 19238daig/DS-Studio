@@ -25,6 +25,9 @@ function Root() {
   }, []);
   useEffect(() => {
     document.documentElement.dataset.theme = mode;
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute('content', mode === 'dark' ? '#16140F' : '#F4F0E6');
   }, [mode]);
   return (
     <ConfigProvider
@@ -33,29 +36,34 @@ function Root() {
         algorithm: mode === 'dark' ? theme.darkAlgorithm : theme.defaultAlgorithm,
         token: {
           motion: !reducedMotion,
-          colorPrimary: mode === 'dark' ? '#8B9FF2' : '#3D5BC7',
-          colorText: mode === 'dark' ? '#E4EAF2' : '#26364B',
-          colorTextSecondary: mode === 'dark' ? '#A5B1C3' : '#59697F',
-          colorTextPlaceholder: mode === 'dark' ? '#A5B1C3' : '#64748B',
-          colorBgBase: mode === 'dark' ? '#131820' : '#FFFFFF',
-          colorBgContainer: mode === 'dark' ? '#1A222E' : '#FFFFFF',
-          colorBgElevated: mode === 'dark' ? '#202A38' : '#FFFFFF',
-          colorBorder: mode === 'dark' ? '#405069' : '#D8E0EA',
-          colorBorderSecondary: mode === 'dark' ? '#303C4E' : '#E2E8F0',
-          colorTextDisabled: mode === 'dark' ? '#8290A5' : '#7B879A',
-          colorBgContainerDisabled: mode === 'dark' ? '#202A38' : '#F0F2F5',
-          colorSuccess: mode === 'dark' ? '#81C9A7' : '#216747',
+          colorPrimary: mode === 'dark' ? '#93BFA9' : '#1F5C4D',
+          colorLink: mode === 'dark' ? '#ACD2BE' : '#17483C',
+          colorText: mode === 'dark' ? '#ECE6D6' : '#26221A',
+          colorTextSecondary: mode === 'dark' ? '#A79E8A' : '#6D6455',
+          colorTextPlaceholder: mode === 'dark' ? '#857C6A' : '#7C7363',
+          colorBgBase: mode === 'dark' ? '#16140F' : '#FCFAF2',
+          colorBgContainer: mode === 'dark' ? '#221E16' : '#FCFAF2',
+          colorBgElevated: mode === 'dark' ? '#2A251B' : '#FFFDF6',
+          colorBorder: mode === 'dark' ? '#453E2E' : '#D6CCB6',
+          colorBorderSecondary: mode === 'dark' ? '#332D21' : '#E6DECB',
+          colorTextDisabled: mode === 'dark' ? '#6E6759' : '#978D7B',
+          colorBgContainerDisabled: mode === 'dark' ? '#2A251B' : '#ECE6D5',
+          colorSuccess: mode === 'dark' ? '#8CC7A6' : '#216747',
           borderRadius: 8,
           fontSize: 14,
-          controlHeight: 36,
+          controlHeight: 38,
           fontFamily:
-            'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif',
-          colorBgLayout: mode === 'dark' ? '#131820' : '#F7F8FA',
+            '"SF Pro Text", "Segoe UI Variable", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei UI", sans-serif',
+          colorBgLayout: mode === 'dark' ? '#16140F' : '#F4F0E6',
         },
         components: {
-          Button: { primaryColor: mode === 'dark' ? '#131820' : '#FFFFFF', primaryShadow: 'none' },
-          Select: { optionSelectedBg: mode === 'dark' ? '#263249' : '#EDF0FC' },
-          Table: { headerBg: mode === 'dark' ? '#1C2430' : '#F7F8FA' },
+          Button: {
+            primaryColor: mode === 'dark' ? '#1A241E' : '#FBF4EA',
+            primaryShadow: mode === 'dark' ? '0 2px 0 #3C5444' : '0 2px 0 #154538',
+          },
+          Select: { optionSelectedBg: mode === 'dark' ? '#26332A' : '#E2EBE0' },
+          Table: { headerBg: mode === 'dark' ? '#1C1913' : '#EFEAD9' },
+          Input: { activeShadow: mode === 'dark' ? '0 0 0 3px #93BFA92E' : '0 0 0 3px #1F5C4D21' },
         },
       }}
     >

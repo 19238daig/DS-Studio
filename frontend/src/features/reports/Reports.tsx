@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { App, Button, Drawer, Tag } from 'antd';
 import {
   DownloadOutlined,
   ExpandOutlined,
+  EyeOutlined,
   FileExcelOutlined,
   FileTextOutlined,
   EditOutlined,
@@ -13,8 +14,13 @@ import { api, artifactURL } from '../../shared/api/client';
 import type { Artifact, Session, Version } from '../../shared/api/types';
 import { useUI } from '../../shared/state';
 import { Blank, bytes, date, ErrorNotice, errorMessage } from '../../shared/ui';
-export function ReportAttachment({ sid, version }: { sid: string; version: Version }) {
+export function ReportAttachment({ sid, version, inConversation = true }: {
+  sid: string;
+  version: Version;
+  inConversation?: boolean;
+}) {
   const [preview, setPreview] = useState<string>();
+  const [diffOpen, setDiffOpen] = useState(false);
   const patch = useUI((s) => s.patch);
   const navigate = useNavigate();
   const { message } = App.useApp();
@@ -22,6 +28,7 @@ export function ReportAttachment({ sid, version }: { sid: string; version: Versi
     try {
       const task = await api.task(version.task_id);
       patch(sid, {
+        sourceMode: 'manual',
         base: {
           id: artifact.artifact_id,
           label: `版本 ${version.number ?? ''} · ${version.title}`,
@@ -47,8 +54,9 @@ export function ReportAttachment({ sid, version }: { sid: string; version: Versi
           aria-label={`报告附件 ${version.title}`}
         >
           <div className="ds-report-heading">
-            <span className="ds-file-icon">
+            <span className="ds-file-icon" aria-hidden="true">
               {a.mime_type === 'text/html' ? <FileTextOutlined /> : <FileExcelOutlined />}
+              <b>{a.name.split('.').length > 1 ? a.name.split('.').at(-1)?.toUpperCase() : 'FILE'}</b>
             </span>
             <div>
               <small>
@@ -67,11 +75,14 @@ export function ReportAttachment({ sid, version }: { sid: string; version: Versi
                 {a.mime_type === 'text/html' && (
                   <Button
                     size="small"
+                    className="ds-preview-button"
+                    icon={<EyeOutlined />}
+                    aria-expanded={preview === a.artifact_id}
                     onClick={() =>
                       setPreview(preview === a.artifact_id ? undefined : a.artifact_id)
                     }
                   >
-                    {preview === a.artifact_id ? '收起预览' : '在对话中预览'}
+                    {preview === a.artifact_id ? '收起预览' : inConversation ? '在对话中预览' : '预览报告'}
                   </Button>
                 )}
                 <Button
@@ -88,6 +99,11 @@ export function ReportAttachment({ sid, version }: { sid: string; version: Versi
                 >
                   下载
                 </Button>
+                {version.diff && (
+                  <Button size="small" type="text" onClick={() => setDiffOpen(!diffOpen)}>
+                    {diffOpen ? '收起改动' : '查看改动'}
+                  </Button>
+                )}
                 <Button size="small" type="text" icon={<EditOutlined />} onClick={() => revise(a)}>
                   基于此版本修改
                 </Button>
@@ -104,15 +120,69 @@ export function ReportAttachment({ sid, version }: { sid: string; version: Versi
               className="ds-inline-report"
             />
           )}
+          {diffOpen && version.diff && (
+            <RevisionDiff diff={version.diff} baseNumber={version.base_number} />
+          )}
         </section>
       ))}
     </div>
   );
 }
-export function ReportsPage({ session }: { session: Session }) {
-  const versions = session.report_versions ?? [];
+function RevisionDiff({ diff, baseNumber }: { diff: NonNullable<Version['diff']>; baseNumber?: number }) {
+  const labels = { add: '新增章节', remove: '删除章节', update: '修改章节', move: '调整章节顺序' };
   return (
-    <div className="ds-page-content">
+    <div className="ds-report-diff" aria-label="版本改动清单">
+      <div className="ds-hint">
+        相对{baseNumber ? `版本 ${baseNumber}` : '基础版本'}的改动：
+      </div>
+      {(diff.section_edits ?? []).map((e, i) => (
+        <div key={i} className="ds-diff-row">
+          <Tag>{labels[e.operation as keyof typeof labels] ?? e.operation}</Tag>
+          <span>{e.section_heading}</span>
+        </div>
+      ))}
+      {diff.text_fields_changed?.length ? (
+        <div className="ds-diff-row">
+          <Tag>文字修改</Tag>
+          <span>字段：{diff.text_fields_changed.join('、')}</span>
+        </div>
+      ) : null}
+      {diff.chart_changes?.length
+        ? diff.chart_changes.map((c, i) => (
+            <div key={i} className="ds-diff-row">
+              <Tag>图表更新</Tag>
+              <span>
+                {c.title || c.chart_id}
+                {c.top_n ? ` · Top ${c.top_n}` : ''}
+              </span>
+            </div>
+          ))
+        : null}
+      {!diff.section_edits?.length && !diff.chart_changes?.length && !diff.text_fields_changed?.length ? (
+        <div className="ds-hint">仅布局或图表显示设置发生变化。</div>
+      ) : null}
+    </div>
+  );
+}
+export function ReportsPage({ session }: { session: Session }) {
+  const page = useRef<HTMLDivElement>(null);
+  const versions = session.report_versions ?? [];
+  useEffect(() => {
+    const root = page.current;
+    if (!root || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) {
+          entry.target.setAttribute('data-entered', '');
+          observer.unobserve(entry.target);
+        }
+      }
+    }, { root });
+    root.querySelectorAll('.ds-report-version:not([data-entered])').forEach(row => observer.observe(row));
+    return () => observer.disconnect();
+  }, [session.session_id, session.report_versions]);
+  return (
+    <div ref={page} className="ds-page-content">
       <div className="ds-page-heading">
         <div>
           <h2>文件与报告</h2>
@@ -124,7 +194,7 @@ export function ReportsPage({ session }: { session: Session }) {
         versions.map((v) => (
           <div key={v.version ?? v.task_id} className="ds-report-version">
             <small className="ds-hint">{date(String(v.created_at ?? ''))}</small>
-            <ReportAttachment sid={session.session_id} version={v} />
+            <ReportAttachment sid={session.session_id} version={v} inConversation={false} />
           </div>
         ))
       ) : (

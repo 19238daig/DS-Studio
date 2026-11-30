@@ -1,0 +1,13 @@
+# Reuse the already built, pinned application dependencies and OFL Noto fonts.
+# Build the app first. No app source, Docker CLI, configuration or credentials
+# are copied into the untrusted-code runtime.
+ARG DEPENDENCY_IMAGE=ds-studio-app:local
+FROM ${DEPENDENCY_IMAGE} AS dependencies
+FROM python:3.12-slim@sha256:a6e34c598f2467ed0e9a8d349809fcd8b5c603269512df273a0bb1784edc11b1
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 MPLBACKEND=Agg MPLCONFIGDIR=/tmp/matplotlib
+COPY --from=dependencies /usr/local/lib/python3.12/site-packages/ /usr/local/lib/python3.12/site-packages/
+COPY --from=dependencies /usr/share/fonts/opentype/noto/ /usr/share/fonts/opentype/noto/
+COPY --from=dependencies /usr/share/doc/fonts-noto-cjk/copyright /usr/share/doc/fonts-noto-cjk/copyright
+WORKDIR /output
+USER 65534:65534
+ENTRYPOINT ["python"]

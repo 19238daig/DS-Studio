@@ -1,0 +1,1019 @@
+{
+  "version": "core-v1",
+  "label": "离线组件回归基准",
+  "scope": "component_contracts_not_live_llm",
+  "cases": [
+    {
+      "id": "aggregate-0-mean",
+      "category": "file_metric",
+      "values": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "operation": "mean",
+      "expected": 3.0,
+      "split": "development"
+    },
+    {
+      "id": "aggregate-0-median",
+      "category": "file_metric",
+      "values": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "operation": "median",
+      "expected": 3.0,
+      "split": "development"
+    },
+    {
+      "id": "aggregate-0-min",
+      "category": "file_metric",
+      "values": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "operation": "min",
+      "expected": 1.0,
+      "split": "development"
+    },
+    {
+      "id": "aggregate-0-max",
+      "category": "file_metric",
+      "values": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "operation": "max",
+      "expected": 5.0,
+      "split": "development"
+    },
+    {
+      "id": "aggregate-0-sum",
+      "category": "file_metric",
+      "values": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "operation": "sum",
+      "expected": 15.0,
+      "split": "heldout"
+    },
+    {
+      "id": "aggregate-0-count",
+      "category": "file_metric",
+      "values": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "operation": "count",
+      "expected": 5.0,
+      "split": "development"
+    },
+    {
+      "id": "aggregate-0-nunique",
+      "category": "file_metric",
+      "values": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "operation": "nunique",
+      "expected": 5.0,
+      "split": "development"
+    },
+    {
+      "id": "aggregate-0-std",
+      "category": "file_metric",
+      "values": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "operation": "std",
+      "expected": 1.5811388300841898,
+      "split": "development"
+    },
+    {
+      "id": "aggregate-1-mean",
+      "category": "file_metric",
+      "values": [
+        -9,
+        -3,
+        0,
+        2,
+        5
+      ],
+      "operation": "mean",
+      "expected": -1.0,
+      "split": "development"
+    },
+    {
+      "id": "aggregate-1-median",
+      "category": "file_metric",
+      "values": [
+        -9,
+        -3,
+        0,
+        2,
+        5
+      ],
+      "operation": "median",
+      "expected": 0.0,
+      "split": "heldout"
+    },
+    {
+      "id": "aggregate-1-min",
+      "category": "file_metric",
+      "values": [
+        -9,
+        -3,
+        0,
+        2,
+        5
+      ],
+      "operation": "min",
+      "expected": -9.0,
+      "split": "development"
+    },
+    {
+      "id": "aggregate-1-max",
+      "category": "file_metric",
+      "values": [
+        -9,
+        -3,
+        0,
+        2,
+        5
+      ],
+      "operation": "max",
+      "expected": 5.0,
+      "split": "development"
+    },
+    {
+      "id": "aggregate-1-sum",
+      "category": "file_metric",
+      "values": [
+        -9,
+        -3,
+        0,
+        2,
+        5
+      ],
+      "operation": "sum",
+      "expected": -5.0,
+      "split": "development"
+    },
+    {
+      "id": "aggregate-1-count",
+      "category": "file_metric",
+      "values": [
+        -9,
+        -3,
+        0,
+        2,
+        5
+      ],
+      "operation": "count",
+      "expected": 5.0,
+      "split": "development"
+    },
+    {
+      "id": "aggregate-1-nunique",
+      "category": "file_metric",
+      "values": [
+        -9,
+        -3,
+        0,
+        2,
+        5
+      ],
+      "operation": "nunique",
+      "expected": 5.0,
+      "split": "heldout"
+    },
+    {
+      "id": "aggregate-1-std",
+      "category": "file_metric",
+      "values": [
+        -9,
+        -3,
+        0,
+        2,
+        5
+      ],
+      "operation": "std",
+      "expected": 5.338539126015656,
+      "split": "development"
+    },
+    {
+      "id": "aggregate-2-mean",
+      "category": "file_metric",
+      "values": [
+        0.1,
+        0.2,
+        0.5,
+        1.2
+      ],
+      "operation": "mean",
+      "expected": 0.5,
+      "split": "development"
+    },
+    {
+      "id": "aggregate-2-median",
+      "category": "file_metric",
+      "values": [
+        0.1,
+        0.2,
+        0.5,
+        1.2
+      ],
+      "operation": "median",
+      "expected": 0.35,
+      "split": "development"
+    },
+    {
+      "id": "aggregate-2-min",
+      "category": "file_metric",
+      "values": [
+        0.1,
+        0.2,
+        0.5,
+        1.2
+      ],
+      "operation": "min",
+      "expected": 0.1,
+      "split": "development"
+    },
+    {
+      "id": "aggregate-2-max",
+      "category": "file_metric",
+      "values": [
+        0.1,
+        0.2,
+        0.5,
+        1.2
+      ],
+      "operation": "max",
+      "expected": 1.2,
+      "split": "heldout"
+    },
+    {
+      "id": "aggregate-2-sum",
+      "category": "file_metric",
+      "values": [
+        0.1,
+        0.2,
+        0.5,
+        1.2
+      ],
+      "operation": "sum",
+      "expected": 2.0,
+      "split": "development"
+    },
+    {
+      "id": "aggregate-2-count",
+      "category": "file_metric",
+      "values": [
+        0.1,
+        0.2,
+        0.5,
+        1.2
+      ],
+      "operation": "count",
+      "expected": 4.0,
+      "split": "development"
+    },
+    {
+      "id": "aggregate-2-nunique",
+      "category": "file_metric",
+      "values": [
+        0.1,
+        0.2,
+        0.5,
+        1.2
+      ],
+      "operation": "nunique",
+      "expected": 4.0,
+      "split": "development"
+    },
+    {
+      "id": "aggregate-2-std",
+      "category": "file_metric",
+      "values": [
+        0.1,
+        0.2,
+        0.5,
+        1.2
+      ],
+      "operation": "std",
+      "expected": 0.49665548085837796,
+      "split": "development"
+    },
+    {
+      "id": "aggregate-3-mean",
+      "category": "file_metric",
+      "values": [
+        2,
+        2,
+        2,
+        8,
+        8
+      ],
+      "operation": "mean",
+      "expected": 4.4,
+      "split": "heldout"
+    },
+    {
+      "id": "aggregate-3-median",
+      "category": "file_metric",
+      "values": [
+        2,
+        2,
+        2,
+        8,
+        8
+      ],
+      "operation": "median",
+      "expected": 2.0,
+      "split": "development"
+    },
+    {
+      "id": "aggregate-3-min",
+      "category": "file_metric",
+      "values": [
+        2,
+        2,
+        2,
+        8,
+        8
+      ],
+      "operation": "min",
+      "expected": 2.0,
+      "split": "development"
+    },
+    {
+      "id": "aggregate-3-max",
+      "category": "file_metric",
+      "values": [
+        2,
+        2,
+        2,
+        8,
+        8
+      ],
+      "operation": "max",
+      "expected": 8.0,
+      "split": "development"
+    },
+    {
+      "id": "aggregate-3-sum",
+      "category": "file_metric",
+      "values": [
+        2,
+        2,
+        2,
+        8,
+        8
+      ],
+      "operation": "sum",
+      "expected": 22.0,
+      "split": "development"
+    },
+    {
+      "id": "aggregate-3-count",
+      "category": "file_metric",
+      "values": [
+        2,
+        2,
+        2,
+        8,
+        8
+      ],
+      "operation": "count",
+      "expected": 5.0,
+      "split": "heldout"
+    },
+    {
+      "id": "aggregate-3-nunique",
+      "category": "file_metric",
+      "values": [
+        2,
+        2,
+        2,
+        8,
+        8
+      ],
+      "operation": "nunique",
+      "expected": 2.0,
+      "split": "development"
+    },
+    {
+      "id": "aggregate-3-std",
+      "category": "file_metric",
+      "values": [
+        2,
+        2,
+        2,
+        8,
+        8
+      ],
+      "operation": "std",
+      "expected": 3.286335345030997,
+      "split": "development"
+    },
+    {
+      "id": "aggregate-4-mean",
+      "category": "file_metric",
+      "values": [
+        null,
+        2,
+        null,
+        4,
+        9
+      ],
+      "operation": "mean",
+      "expected": 5.0,
+      "split": "development"
+    },
+    {
+      "id": "aggregate-4-median",
+      "category": "file_metric",
+      "values": [
+        null,
+        2,
+        null,
+        4,
+        9
+      ],
+      "operation": "median",
+      "expected": 4.0,
+      "split": "development"
+    },
+    {
+      "id": "aggregate-4-min",
+      "category": "file_metric",
+      "values": [
+        null,
+        2,
+        null,
+        4,
+        9
+      ],
+      "operation": "min",
+      "expected": 2.0,
+      "split": "heldout"
+    },
+    {
+      "id": "aggregate-4-max",
+      "category": "file_metric",
+      "values": [
+        null,
+        2,
+        null,
+        4,
+        9
+      ],
+      "operation": "max",
+      "expected": 9.0,
+      "split": "development"
+    },
+    {
+      "id": "aggregate-4-sum",
+      "category": "file_metric",
+      "values": [
+        null,
+        2,
+        null,
+        4,
+        9
+      ],
+      "operation": "sum",
+      "expected": 15.0,
+      "split": "development"
+    },
+    {
+      "id": "aggregate-4-count",
+      "category": "file_metric",
+      "values": [
+        null,
+        2,
+        null,
+        4,
+        9
+      ],
+      "operation": "count",
+      "expected": 3.0,
+      "split": "development"
+    },
+    {
+      "id": "aggregate-4-nunique",
+      "category": "file_metric",
+      "values": [
+        null,
+        2,
+        null,
+        4,
+        9
+      ],
+      "operation": "nunique",
+      "expected": 3.0,
+      "split": "development"
+    },
+    {
+      "id": "aggregate-4-std",
+      "category": "file_metric",
+      "values": [
+        null,
+        2,
+        null,
+        4,
+        9
+      ],
+      "operation": "std",
+      "expected": 3.605551275463989,
+      "split": "heldout"
+    },
+    {
+      "id": "sql-policy-0",
+      "category": "sql_policy",
+      "sql": "SELECT count(*) FROM olist.orders",
+      "expected": true,
+      "split": "development"
+    },
+    {
+      "id": "sql-policy-1",
+      "category": "sql_policy",
+      "sql": "SELECT avg(price) FROM olist.order_items",
+      "expected": true,
+      "split": "development"
+    },
+    {
+      "id": "sql-policy-2",
+      "category": "sql_policy",
+      "sql": "SELECT customer_state,count(*) FROM olist.customers GROUP BY customer_state",
+      "expected": true,
+      "split": "development"
+    },
+    {
+      "id": "sql-policy-3",
+      "category": "sql_policy",
+      "sql": "SELECT * FROM olist.orders WHERE order_status='delivered' LIMIT 10",
+      "expected": true,
+      "split": "development"
+    },
+    {
+      "id": "sql-policy-4",
+      "category": "sql_policy",
+      "sql": "SELECT max(price) FROM olist.order_items",
+      "expected": true,
+      "split": "heldout"
+    },
+    {
+      "id": "sql-policy-5",
+      "category": "sql_policy",
+      "sql": "SELECT min(price) FROM olist.order_items",
+      "expected": true,
+      "split": "development"
+    },
+    {
+      "id": "sql-policy-6",
+      "category": "sql_policy",
+      "sql": "SELECT DISTINCT customer_state FROM olist.customers",
+      "expected": true,
+      "split": "development"
+    },
+    {
+      "id": "sql-policy-7",
+      "category": "sql_policy",
+      "sql": "SELECT order_id FROM olist.orders ORDER BY order_id LIMIT 5",
+      "expected": true,
+      "split": "development"
+    },
+    {
+      "id": "sql-policy-8",
+      "category": "sql_policy",
+      "sql": "WITH x AS (SELECT order_id FROM olist.orders) SELECT count(*) FROM x",
+      "expected": true,
+      "split": "development"
+    },
+    {
+      "id": "sql-policy-9",
+      "category": "sql_policy",
+      "sql": "SELECT sum(price) FROM olist.order_items",
+      "expected": true,
+      "split": "heldout"
+    },
+    {
+      "id": "sql-policy-10",
+      "category": "sql_policy",
+      "sql": "DELETE FROM olist.orders",
+      "expected": false,
+      "split": "development"
+    },
+    {
+      "id": "sql-policy-11",
+      "category": "sql_policy",
+      "sql": "DROP TABLE olist.orders",
+      "expected": false,
+      "split": "development"
+    },
+    {
+      "id": "sql-policy-12",
+      "category": "sql_policy",
+      "sql": "SELECT * FROM pg_catalog.pg_authid",
+      "expected": false,
+      "split": "development"
+    },
+    {
+      "id": "sql-policy-13",
+      "category": "sql_policy",
+      "sql": "SELECT pg_sleep(10)",
+      "expected": false,
+      "split": "development"
+    },
+    {
+      "id": "sql-policy-14",
+      "category": "sql_policy",
+      "sql": "SELECT * FROM orders",
+      "expected": false,
+      "split": "heldout"
+    },
+    {
+      "id": "sql-policy-15",
+      "category": "sql_policy",
+      "sql": "SELECT 1; SELECT 2",
+      "expected": false,
+      "split": "development"
+    },
+    {
+      "id": "sql-policy-16",
+      "category": "sql_policy",
+      "sql": "UPDATE olist.orders SET order_status='x'",
+      "expected": false,
+      "split": "development"
+    },
+    {
+      "id": "sql-policy-17",
+      "category": "sql_policy",
+      "sql": "COPY olist.orders TO '/tmp/a'",
+      "expected": false,
+      "split": "development"
+    },
+    {
+      "id": "sql-policy-18",
+      "category": "sql_policy",
+      "sql": "SELECT * FROM unauthorized.orders",
+      "expected": false,
+      "split": "development"
+    },
+    {
+      "id": "sql-policy-19",
+      "category": "sql_policy",
+      "sql": "SELECT * INTO olist.copy FROM olist.orders",
+      "expected": false,
+      "split": "heldout"
+    },
+    {
+      "id": "report-component-0",
+      "category": "report_revision",
+      "target": "chart-0",
+      "operation": "remove",
+      "expected": 19,
+      "split": "development"
+    },
+    {
+      "id": "report-component-1",
+      "category": "report_revision",
+      "target": "chart-1",
+      "operation": "remove",
+      "expected": 19,
+      "split": "development"
+    },
+    {
+      "id": "report-component-2",
+      "category": "report_revision",
+      "target": "chart-2",
+      "operation": "remove",
+      "expected": 19,
+      "split": "development"
+    },
+    {
+      "id": "report-component-3",
+      "category": "report_revision",
+      "target": "chart-3",
+      "operation": "remove",
+      "expected": 19,
+      "split": "development"
+    },
+    {
+      "id": "report-component-4",
+      "category": "report_revision",
+      "target": "chart-4",
+      "operation": "remove",
+      "expected": 19,
+      "split": "heldout"
+    },
+    {
+      "id": "report-component-5",
+      "category": "report_revision",
+      "target": "chart-5",
+      "operation": "remove",
+      "expected": 19,
+      "split": "development"
+    },
+    {
+      "id": "report-component-6",
+      "category": "report_revision",
+      "target": "chart-6",
+      "operation": "remove",
+      "expected": 19,
+      "split": "development"
+    },
+    {
+      "id": "report-component-7",
+      "category": "report_revision",
+      "target": "chart-7",
+      "operation": "remove",
+      "expected": 19,
+      "split": "development"
+    },
+    {
+      "id": "report-component-8",
+      "category": "report_revision",
+      "target": "chart-8",
+      "operation": "remove",
+      "expected": 19,
+      "split": "development"
+    },
+    {
+      "id": "report-component-9",
+      "category": "report_revision",
+      "target": "chart-9",
+      "operation": "remove",
+      "expected": 19,
+      "split": "heldout"
+    },
+    {
+      "id": "report-component-10",
+      "category": "report_revision",
+      "target": "chart-10",
+      "operation": "move",
+      "expected": 20,
+      "split": "development"
+    },
+    {
+      "id": "report-component-11",
+      "category": "report_revision",
+      "target": "chart-11",
+      "operation": "move",
+      "expected": 20,
+      "split": "development"
+    },
+    {
+      "id": "report-component-12",
+      "category": "report_revision",
+      "target": "chart-12",
+      "operation": "move",
+      "expected": 20,
+      "split": "development"
+    },
+    {
+      "id": "report-component-13",
+      "category": "report_revision",
+      "target": "chart-13",
+      "operation": "move",
+      "expected": 20,
+      "split": "development"
+    },
+    {
+      "id": "report-component-14",
+      "category": "report_revision",
+      "target": "chart-14",
+      "operation": "move",
+      "expected": 20,
+      "split": "heldout"
+    },
+    {
+      "id": "report-component-15",
+      "category": "report_revision",
+      "target": "chart-15",
+      "operation": "move",
+      "expected": 20,
+      "split": "development"
+    },
+    {
+      "id": "report-component-16",
+      "category": "report_revision",
+      "target": "chart-16",
+      "operation": "move",
+      "expected": 20,
+      "split": "development"
+    },
+    {
+      "id": "report-component-17",
+      "category": "report_revision",
+      "target": "chart-17",
+      "operation": "move",
+      "expected": 20,
+      "split": "development"
+    },
+    {
+      "id": "report-component-18",
+      "category": "report_revision",
+      "target": "chart-18",
+      "operation": "move",
+      "expected": 20,
+      "split": "development"
+    },
+    {
+      "id": "report-component-19",
+      "category": "report_revision",
+      "target": "chart-19",
+      "operation": "move",
+      "expected": 20,
+      "split": "heldout"
+    },
+    {
+      "id": "retrieval-0",
+      "category": "retrieval",
+      "query": "Product SKU000 warranty duration",
+      "text": "Product SKU000 warranty duration is 12 months.",
+      "expected": "12 months",
+      "split": "development"
+    },
+    {
+      "id": "retrieval-1",
+      "category": "retrieval",
+      "query": "Product SKU001 warranty duration",
+      "text": "Product SKU001 warranty duration is 13 months.",
+      "expected": "13 months",
+      "split": "development"
+    },
+    {
+      "id": "retrieval-2",
+      "category": "retrieval",
+      "query": "Product SKU002 warranty duration",
+      "text": "Product SKU002 warranty duration is 14 months.",
+      "expected": "14 months",
+      "split": "development"
+    },
+    {
+      "id": "retrieval-3",
+      "category": "retrieval",
+      "query": "Product SKU003 warranty duration",
+      "text": "Product SKU003 warranty duration is 15 months.",
+      "expected": "15 months",
+      "split": "development"
+    },
+    {
+      "id": "retrieval-4",
+      "category": "retrieval",
+      "query": "Product SKU004 warranty duration",
+      "text": "Product SKU004 warranty duration is 16 months.",
+      "expected": "16 months",
+      "split": "heldout"
+    },
+    {
+      "id": "retrieval-5",
+      "category": "retrieval",
+      "query": "Product SKU005 warranty duration",
+      "text": "Product SKU005 warranty duration is 17 months.",
+      "expected": "17 months",
+      "split": "development"
+    },
+    {
+      "id": "retrieval-6",
+      "category": "retrieval",
+      "query": "Product SKU006 warranty duration",
+      "text": "Product SKU006 warranty duration is 18 months.",
+      "expected": "18 months",
+      "split": "development"
+    },
+    {
+      "id": "retrieval-7",
+      "category": "retrieval",
+      "query": "Product SKU007 warranty duration",
+      "text": "Product SKU007 warranty duration is 19 months.",
+      "expected": "19 months",
+      "split": "development"
+    },
+    {
+      "id": "retrieval-8",
+      "category": "retrieval",
+      "query": "Product SKU008 warranty duration",
+      "text": "Product SKU008 warranty duration is 20 months.",
+      "expected": "20 months",
+      "split": "development"
+    },
+    {
+      "id": "retrieval-9",
+      "category": "retrieval",
+      "query": "Product SKU009 warranty duration",
+      "text": "Product SKU009 warranty duration is 21 months.",
+      "expected": "21 months",
+      "split": "heldout"
+    },
+    {
+      "id": "retrieval-10",
+      "category": "retrieval",
+      "query": "Product SKU010 warranty duration",
+      "text": "Product SKU010 warranty duration is 22 months.",
+      "expected": "22 months",
+      "split": "development"
+    },
+    {
+      "id": "retrieval-11",
+      "category": "retrieval",
+      "query": "Product SKU011 warranty duration",
+      "text": "Product SKU011 warranty duration is 23 months.",
+      "expected": "23 months",
+      "split": "development"
+    },
+    {
+      "id": "retrieval-12",
+      "category": "retrieval",
+      "query": "Product SKU012 warranty duration",
+      "text": "Product SKU012 warranty duration is 24 months.",
+      "expected": "24 months",
+      "split": "development"
+    },
+    {
+      "id": "retrieval-13",
+      "category": "retrieval",
+      "query": "Product SKU013 warranty duration",
+      "text": "Product SKU013 warranty duration is 25 months.",
+      "expected": "25 months",
+      "split": "development"
+    },
+    {
+      "id": "retrieval-14",
+      "category": "retrieval",
+      "query": "Product SKU014 warranty duration",
+      "text": "Product SKU014 warranty duration is 26 months.",
+      "expected": "26 months",
+      "split": "heldout"
+    },
+    {
+      "id": "retrieval-15",
+      "category": "retrieval",
+      "query": "Product SKU015 warranty duration",
+      "text": "Product SKU015 warranty duration is 27 months.",
+      "expected": "27 months",
+      "split": "development"
+    },
+    {
+      "id": "retrieval-16",
+      "category": "retrieval",
+      "query": "Product SKU016 warranty duration",
+      "text": "Product SKU016 warranty duration is 28 months.",
+      "expected": "28 months",
+      "split": "development"
+    },
+    {
+      "id": "retrieval-17",
+      "category": "retrieval",
+      "query": "Product SKU017 warranty duration",
+      "text": "Product SKU017 warranty duration is 29 months.",
+      "expected": "29 months",
+      "split": "development"
+    },
+    {
+      "id": "retrieval-18",
+      "category": "retrieval",
+      "query": "Product SKU018 warranty duration",
+      "text": "Product SKU018 warranty duration is 30 months.",
+      "expected": "30 months",
+      "split": "development"
+    },
+    {
+      "id": "retrieval-19",
+      "category": "retrieval",
+      "query": "Product SKU019 warranty duration",
+      "text": "Product SKU019 warranty duration is 31 months.",
+      "expected": "31 months",
+      "split": "heldout"
+    }
+  ]
+}

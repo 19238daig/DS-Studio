@@ -19,6 +19,10 @@ SOURCES = {
 
 
 def source_config(settings, source_id):
+    from src.platform_db import workspace_context
+    scope = workspace_context.get()
+    if getattr(settings, 'platform_enabled', False) and scope and source_id not in scope.get('sources', []):
+        raise StoreError('当前工作空间未获准访问该数据来源。',403,'source_not_granted')
     if not settings.db_enabled:
         raise StoreError('数据库功能未启用；请配置 DB_ENABLED 与数据库连接。',503,'database_disabled')
     if source_id not in SOURCES:

@@ -26,12 +26,13 @@ export const artifactURL = (id: string, mode: 'preview' | 'download') =>
 async function read<T>(path: string, options: RequestInit = {}): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(base + path, options);
+    response = await fetch(base + path, { credentials: 'include', ...options });
   } catch (e) {
     if ((e as Error).name === 'AbortError') throw e;
     throw new ApiError('无法连接服务，请检查 FastAPI 是否运行。');
   }
   if (!response.ok) {
+    if (response.status === 401) window.dispatchEvent(new Event('ds-auth-required'));
     let data;
     try {
       data = await response.json();
@@ -58,6 +59,10 @@ const write = <T>(path: string, data: unknown = {}, key?: string) =>
     body: JSON.stringify(data),
   });
 export const api = {
+  evidence: (id: string, signal?: AbortSignal) =>
+    read<{ items: { analysis_id: string; [key: string]: unknown }[] }>(`/tasks/${id}/evidence`, {
+      signal,
+    }),
   health: (signal?: AbortSignal) => read<Health>('/health', { signal }),
   sessions: (signal?: AbortSignal) =>
     read<{ items: Session[] }>('/sessions?summary=true', { signal }),
@@ -103,10 +108,21 @@ export const api = {
         kind: string;
         status: string;
         created_at: string;
+        source_task_id?: string;
+        memory_key?: string;
+        supersedes_id?: string;
+        expires_at?: string;
+        evidence_ids?: string[];
+        invalidation_reason?: string;
       }[];
     }>(`/memories/${role}`),
   deleteMemory: (role: string, id: string) =>
     read<void>(`/memories/${role}/${id}`, { method: 'DELETE' }),
+  invalidateMemory: (role: string, id: string, reason: string) =>
+    write(`/memories/${role}/${id}/invalidate`, { reason }),
+  knowledgeIndex: (sid: string) => read<{ready: boolean; generation?: string; built_at?: string;
+    chunks: number; embedder?: string}>(`/sessions/${sid}/knowledge-index`),
+  rebuildKnowledgeIndex: (sid: string) => write<{task_id: string}>(`/sessions/${sid}/knowledge-index`),
 };
 export function uploadFiles(
   sid: string,
@@ -121,6 +137,7 @@ export function uploadFiles(
     const abort = () => xhr.abort();
     signal.addEventListener('abort', abort, { once: true });
     xhr.open('POST', `${base}/sessions/${sid}/files`);
+    xhr.withCredentials = true;
     xhr.upload.onprogress = (e) => {
       if (e.lengthComputable) onProgress(Math.min(100, Math.floor((e.loaded / e.total) * 100)));
     };

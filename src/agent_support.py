@@ -110,8 +110,42 @@ def _model_call_with_retry(runtime, role: str, call_id: str, handler, request):
     cancellation/timeout checks still run between attempts.
     """
     for attempt, backoff in enumerate(MODEL_RETRY_BACKOFF_SECONDS, start=1):
+        # Legacy stubs and unittest.Mock synthesize arbitrary attributes on
+        # getattr; only an explicitly installed task budget is authoritative.
+        budget = vars(runtime).get('workflow_budget')
+        reservation = None
+        hook_token = None
         try:
-            return handler(request)
+            if budget:
+                from src.roles.registry import role_spec
+                # A conservative estimate is retained for requests with missing
+                # provider usage. This is not a tokenizer or a billing guarantee.
+                prefix = role_spec(role).model_prefix
+                output = getattr(runtime.store.settings, role + '_max_output_tokens',
+                                 getattr(runtime.store.settings, prefix + '_max_output_tokens'))
+                from langchain_core.utils.function_calling import convert_to_openai_tool
+                payload = str(request.system_message) + ''.join(str(m.content) for m in request.messages)
+                payload += json.dumps([convert_to_openai_tool(t) for t in request.tools], ensure_ascii=False)
+                chars = len(payload.encode('utf-8')) + 512
+                reservation = budget.reserve(output + chars)
+                from src.llm import fallback_attempt_hook
+                def account_fallback(position, actual_model):
+                    extra = budget.reserve(output + chars)
+                    # A preceding provider failed without a complete usage
+                    # receipt. Keep its estimate while the successful receipt
+                    # is charged by the outer reservation below.
+                    budget.settle(extra, None)
+                    runtime.event('model_started', '切换备用提供商尝试，已计入共享预算',
+                        role=role, model=actual_model, call_id=f'{call_id}.fallback.{attempt}.{position}')
+                hook_token = fallback_attempt_hook.set(account_fallback)
+            response = handler(request)
+            if budget:
+                usages = [getattr(m, 'usage_metadata', None) for m in getattr(response, 'result', [])]
+                used = sum(u.get('total_tokens', u.get('input_tokens', 0) + u.get('output_tokens', 0))
+                           for u in usages if u) if usages and all(usages) else None
+                budget.settle(reservation, used)
+                reservation = None
+            return response
         except Exception as exc:
             if attempt == len(MODEL_RETRY_BACKOFF_SECONDS) or not _transient_model_failure(exc):
                 raise
@@ -119,6 +153,11 @@ def _model_call_with_retry(runtime, role: str, call_id: str, handler, request):
                           role=role, call_id=call_id, backoff_seconds=backoff)
             time.sleep(backoff)
             runtime.check()
+        finally:
+            if hook_token is not None:
+                fallback_attempt_hook.reset(hook_token)
+            if budget and reservation is not None:
+                budget.settle(reservation, None)
 
 
 def friendly_failure(value: Any) -> str:
@@ -230,6 +269,14 @@ def _data_answer(runtime: TaskRuntime, ids: list[str]) -> str:
             meta_parts.append(f'已完成所选数据的基础概览（{rows if rows is not None else "结构"}行级信息）')
         return ('；'.join(meta_parts) +
                 '。请进一步指定统计口径（如均值、分布、分组对比），我会据此计算并绑定结论。')
+    import html
+    for ref in getattr(runtime,'retrieved_references',[])[:6]:
+        record=runtime.store.get_file(ref['file_id'],runtime.task.session_id)
+        runtime.store.resolve_file(ref['file_id'],runtime.task.session_id)
+        if record['hash'] != ref['source_hash']:
+            raise StoreError('引用资料版本发生变化，请重新检索。',409,'stale_source')
+        parts.append('资料引用（'+html.escape(record['name'])+' / '+html.escape(ref['location'])+'）：'
+            +html.escape(ref['text']))
     return '\n\n'.join(dict.fromkeys(parts))
 
 

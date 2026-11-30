@@ -1,7 +1,29 @@
 """Public web response contracts. Legacy extension fields remain serialized."""
 from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
-from src.schemas import TaskSpec
+from src.schemas import SourceResolution, TaskSpec
+from src.workflows.contracts import PlanSpec, NodeResult
+
+class WorkflowNodeResponse(BaseModel):
+    status: str
+    attempts: list[dict[str, Any]] = Field(default_factory=list)
+    result: NodeResult | None = None
+    error: str | None = None
+    reused_from: str | None = None
+    repair_feedback: dict[str, Any] | None = None
+
+class WorkflowResponse(BaseModel):
+    graph_version: str
+    task_id: str
+    fingerprint: str
+    plan: PlanSpec
+    status: str
+    started_at: str
+    updated_at: str | None = None
+    nodes: dict[str, WorkflowNodeResponse]
+    budget: dict[str, Any] = Field(default_factory=dict)
+    checkpoint_thread: str | None = None
+    checkpoint_backend: str | None = None
 
 class OpenResponse(BaseModel):
     model_config = ConfigDict(extra='allow')
@@ -10,6 +32,8 @@ class TelemetryResponse(OpenResponse):
     elapsed_seconds: float | None = None
     execution_seconds: float | None = None
     queue_seconds: float | None = None
+    first_progress_seconds: float | None = None
+    first_content_seconds: float | None = None
     total_tokens: int | None = None
     input_tokens: int | None = None
     output_tokens: int | None = None
@@ -44,6 +68,7 @@ class ReportVersionResponse(OpenResponse):
     artifacts: list[ArtifactResponse] = Field(default_factory=list)
 
 class QuestionLogResponse(OpenResponse):
+    source_resolution: SourceResolution | None = None
     task_id: str
     question: str
     status: str
@@ -51,6 +76,7 @@ class QuestionLogResponse(OpenResponse):
     telemetry: TelemetryResponse
 
 class SessionResponse(OpenResponse):
+    channel: str | None = None
     session_id: str
     title: str
     created_at: str
@@ -81,6 +107,8 @@ class TaskResponse(OpenResponse):
     error: str | dict[str, Any] | None = None
     result: TaskResultResponse | None = None
     telemetry: TelemetryResponse | None = None
+    workflow: WorkflowResponse | None = None
+    source_resolution: SourceResolution | None = None
 
 class AcceptedTaskResponse(OpenResponse):
     task_id: str

@@ -147,7 +147,32 @@ def rows_hash(rows):
     return hashlib.sha256(json.dumps(rows, ensure_ascii=False, separators=(',', ':')).encode()).hexdigest()
 
 
+def registered_chart_spec(store, original_chart, analyses):
+    """Recover fixed-renderer structure only through hash-bound artifacts."""
+    chart=store.get_artifact(original_chart)
+    candidates=[a for a in store.list_artifacts(chart.task_id) if a.kind=='chart_spec'
+        and a.source_ids and a.source_ids[0]==original_chart
+        and Path(a.relative_path).parent==Path(chart.relative_path).parent]
+    if not candidates:
+        return None
+    if len(candidates)!=1:
+        raise StoreError('图表结构元数据不唯一。',422,'invalid_chart_edit')
+    record=json.loads(store.resolve_artifact(candidates[0].artifact_id).read_text(encoding='utf8'))
+    spec=record['spec']
+    if (record['chart_id']!=original_chart or record['chart_hash']!=chart.hash
+            or spec['table_id'] not in source_tables(analyses)
+            or store.get_artifact(spec['table_id']).hash!=record['table_hash']
+            or rows_hash(selected_rows(store,spec))!=record['selected_rows_hash']):
+        raise StoreError('图表结构与完整结果表不一致。',422,'invalid_chart_edit')
+    store.resolve_artifact(original_chart)
+    validate_geometry(spec)
+    return dict(spec)
+
+
 def infer_spec(store, original_chart, analyses, edit):
+    registered=registered_chart_spec(store,original_chart,analyses)
+    if registered is not None:
+        return registered
     path = store.resolve_artifact(original_chart)
     if path.suffix.lower() == '.png':
         original = store.get_artifact(original_chart)
@@ -238,7 +263,7 @@ def plan_edit(store, original_chart, analyses, edit, inherited=None):
     return spec
 
 
-def render_chart(store, task, original_chart, aid, spec, directory):
+def render_chart(store, task, original_chart, aid, spec, directory, *, artifact_kind='report_chart'):
     """Use only fixed Matplotlib APIs on verified CSV values, never model code."""
     validate_geometry(spec)
     import matplotlib
@@ -291,7 +316,7 @@ def render_chart(store, task, original_chart, aid, spec, directory):
             title.text = text
     svg.write_bytes(etree.tostring(root, encoding='utf-8', xml_declaration=True))
     source = store.get_artifact(spec['table_id'])
-    chart = store.register_artifact(svg, task.task_id, task.session_id, 'report_chart', [original_chart, source.artifact_id])
+    chart = store.register_artifact(svg, task.task_id, task.session_id, artifact_kind, list(dict.fromkeys([original_chart, source.artifact_id])))
     try:
         preview = store.register_artifact(png, task.task_id, task.session_id, 'chart_preview', [chart.artifact_id])
     except BaseException:

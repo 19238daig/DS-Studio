@@ -1,0 +1,17 @@
+{
+  "id": "wine-v1",
+  "metric": {
+    "id": "wine_avg_ph",
+    "version": "1.0.0",
+    "name": "平均 pH 值",
+    "unit": "pH",
+    "entity": "WineSample",
+    "grain": "每行一个葡萄酒样本",
+    "definition": "对指定知识库数据文件的有效 pH 值按样本等权求算术平均。空值不计入分母。",
+    "column": "pH"
+  },
+  "bindings": {
+    "白葡萄酒": "winequality-white.csv",
+    "红葡萄酒": "winequality-red.csv"
+  }
+}

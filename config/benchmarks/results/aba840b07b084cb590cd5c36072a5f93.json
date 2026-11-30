@@ -1,0 +1,99 @@
+{
+  "version": "synthetic-live-v1",
+  "run_id": "aba840b07b084cb590cd5c36072a5f93",
+  "started_at": "2026-11-14T12:29:25.899947+00:00",
+  "scope": "synthetic_cases_only",
+  "implementation_fingerprint": "4a4c1d18bd84db7aac84c804215d1279753078ac58e9b1fe06a9671acdca91b9",
+  "source_unchanged": null,
+  "requested_case_ids": [
+    "sql-gmv-1",
+    "rag-0",
+    "report-0"
+  ],
+  "repetitions": 1,
+  "planned": 6,
+  "executed": 5,
+  "passed": 1,
+  "complete": false,
+  "stop_reason": null,
+  "scoring_version": "historical",
+  "budget": {
+    "model_calls": 58,
+    "accounted_tokens": 1016522,
+    "reserved_tokens": 0,
+    "tool_calls": 66,
+    "unknown_usage_calls": 0,
+    "token_budget": 2000000,
+    "max_model_calls": 10000,
+    "accounting": "actual_or_conservative_estimate"
+  },
+  "groups": [
+    {
+      "variant": "five",
+      "samples": 2,
+      "passed": 0,
+      "p50_seconds": 68.224,
+      "p95_seconds": 81.013,
+      "actual_reported_tokens": 187176,
+      "model_calls": 25,
+      "unreported_calls": 0,
+      "missing_archives": 0,
+      "usd_per_pass": null
+    },
+    {
+      "variant": "seven",
+      "samples": 3,
+      "passed": 1,
+      "p50_seconds": 62.862,
+      "p95_seconds": 80.56,
+      "actual_reported_tokens": 168344,
+      "model_calls": 33,
+      "unreported_calls": 0,
+      "missing_archives": 0,
+      "usd_per_pass": null
+    }
+  ],
+  "cases": [
+    {
+      "case_id": "report-0",
+      "variant": "five",
+      "repetition": 0,
+      "passed": false,
+      "task_id": "42d194df4e574d41ac0f37c9d6a1e5d6",
+      "latency_seconds": 81.013
+    },
+    {
+      "case_id": "report-0",
+      "variant": "seven",
+      "repetition": 0,
+      "passed": false,
+      "task_id": "e58b49dfdde447cb9daa3757a4bafeea",
+      "latency_seconds": 62.862
+    },
+    {
+      "case_id": "rag-0",
+      "variant": "five",
+      "repetition": 0,
+      "passed": false,
+      "task_id": "515f28a1f1364ef0a48d17034ead7112",
+      "latency_seconds": 55.435
+    },
+    {
+      "case_id": "rag-0",
+      "variant": "seven",
+      "repetition": 0,
+      "passed": false,
+      "task_id": "2f3767d699be4b3ea0229af16042158d",
+      "latency_seconds": 45.639
+    },
+    {
+      "case_id": "sql-gmv-1",
+      "variant": "seven",
+      "repetition": 0,
+      "passed": true,
+      "task_id": "531ea951b5ea418dbca4ec6d64fea1bf",
+      "latency_seconds": 80.56
+    }
+  ],
+  "note": "Small diagnostic sample. Compare only identical case sets, model options and implementation fingerprints. Not 100-case model accuracy."
+}

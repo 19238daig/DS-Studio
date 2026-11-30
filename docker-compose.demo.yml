@@ -1,0 +1,127 @@
+name: ds-demo
+x-app: &app
+  image: ds-studio-app:local
+  init: true
+  security_opt: ['no-new-privileges:true']
+  environment: &app-env
+    DS_WORKSPACE: /workspace
+    PLATFORM_ENABLED: 'true'
+    PLATFORM_DB_HOST: database
+    PLATFORM_DB_PORT: '5432'
+    PLATFORM_DB_NAME: studio
+    PLATFORM_DB_USER: ds_app
+    PLATFORM_DB_PASSWORD: ${DEMO_APP_PASSWORD:?Run scripts/demo_stack.py init first}
+    DB_ENABLED: 'false'
+    EMBEDDING_BACKEND: local
+    KB_BACKGROUND_INDEXING: 'true'
+    WORKFLOW_V2_ENABLED: 'true'
+    WORKFLOW_CHECKPOINT_BACKEND: postgres
+    WORKFLOW_ROLE_PROFILE: seven
+    WARM_EXECUTOR: 'false'
+    WORKER_MODE: ${DEMO_WORKER_MODE:-single}
+    WORKER_LEASE_SECONDS: ${DEMO_LEASE_SECONDS:-60}
+    CLUSTER_STORAGE_ID: ${DEMO_STORAGE_ID:-${COMPOSE_PROJECT_NAME:-ds-demo}}
+    API_KEY: ${DEMO_API_KEY:-}
+    BASE_URL: ${DEMO_BASE_URL:-https://api.openai.com/v1}
+    MAIN_MODEL: ${DEMO_MODEL:-gpt-4.1-mini}
+    ANALYST_MODEL: ${DEMO_MODEL:-gpt-4.1-mini}
+    REPORT_MODEL: ${DEMO_MODEL:-gpt-4.1-mini}
+    MAIN_ENABLE_THINKING: 'false'
+    ANALYST_ENABLE_THINKING: 'false'
+    REPORT_ENABLE_THINKING: 'false'
+    WORKFLOW_MAX_MODEL_CALLS: '12'
+    WORKFLOW_TOKEN_BUDGET: '160000'
+    MAX_UPLOAD_BYTES: '10485760'
+    MAX_TASK_INPUT_BYTES: '20971520'
+    WORKSPACE_DAILY_TASK_LIMIT: '20'
+  volumes: [data:/workspace]
+  networks: [private]
+services:
+  database:
+    image: pgvector/pgvector:pg18
+    environment:
+      POSTGRES_DB: studio
+      POSTGRES_USER: ds_admin
+      POSTGRES_PASSWORD: ${DEMO_DB_PASSWORD:?Run init first}
+    volumes: [database:/var/lib/postgresql]
+    networks: [private]
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ds_admin -d studio']
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+  initialize:
+    <<: *app
+    user: '0:0'
+    environment:
+      <<: *app-env
+      DB_ADMIN_USER: ds_admin
+      DB_ADMIN_PASSWORD: ${DEMO_DB_PASSWORD}
+      DEMO_OWNER_PASSWORD: ${DEMO_OWNER_PASSWORD}
+      DEMO_VIEWER_PASSWORD: ${DEMO_VIEWER_PASSWORD}
+    command: ['python', 'scripts/setup_demo.py']
+    depends_on:
+      database: {condition: service_healthy}
+    restart: 'no'
+  api:
+    <<: *app
+    cap_drop: ['ALL']
+    command: ['python','-m','uvicorn','src.api:app','--host','0.0.0.0','--port','8000','--proxy-headers','--forwarded-allow-ips','*','--no-access-log']
+    depends_on:
+      initialize: {condition: service_completed_successfully}
+    healthcheck:
+      test: ['CMD','python','-c',"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/ready',timeout=5)"]
+      interval: 5s
+      timeout: 6s
+      retries: 20
+    restart: unless-stopped
+  worker:
+    <<: *app
+    command: ['python', 'worker.py']
+    group_add: ['${DOCKER_GID:-0}']
+    environment:
+      <<: *app-env
+      DOCKER_IMAGE: ds-analysis:local
+      SANDBOX_SHARED_VOLUME: ${COMPOSE_PROJECT_NAME:-ds-demo}_sandbox
+      SANDBOX_SHARED_ROOT: /sandbox
+    volumes: [data:/workspace, sandbox:/sandbox, '/var/run/docker.sock:/var/run/docker.sock']
+    depends_on:
+      initialize: {condition: service_completed_successfully}
+      sandbox-init: {condition: service_completed_successfully}
+    healthcheck:
+      test: ['CMD','python','-m','src.worker_health']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 30s
+    restart: unless-stopped
+  sandbox-init:
+    image: ds-studio-app:local
+    user: '0:0'
+    volumes: [sandbox:/sandbox]
+    command: ['python','-c',"import os; os.chown('/sandbox',1000,1000); os.chmod('/sandbox',0o750)"]
+    restart: 'no'
+  https:
+    image: nginx:latest
+    ports: ['127.0.0.1:${DEMO_HTTPS_PORT:-18443}:443']
+    volumes:
+      - ${DEMO_CONFIG_DIR:?Run init first}/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ${DEMO_CONFIG_DIR}/tls:/etc/nginx/tls:ro
+    networks: [private]
+    depends_on:
+      api: {condition: service_healthy}
+    healthcheck:
+      test: ['CMD-SHELL','curl --fail --silent --cacert /etc/nginx/tls/certificate.pem https://localhost/api/v1/ready >/dev/null']
+      interval: 5s
+      timeout: 6s
+      retries: 20
+      start_period: 5s
+    security_opt: ['no-new-privileges:true']
+    restart: unless-stopped
+volumes:
+  database:
+  data:
+  sandbox:
+networks:
+  private:

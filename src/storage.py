@@ -31,6 +31,9 @@ def auto_title(content: str) -> str:
     return text[:24] + ('…' if len(text) > 24 else '')
 
 
+from src.platform_db import record_visible
+
+
 class StoreError(Exception):
     def __init__(self, message: str, status: int = 400, code: str = 'invalid_request'):
         super().__init__(message)
@@ -60,6 +63,49 @@ class Store:
         # task_id -> (journal size the cache is valid for, last seq); avoids an
         # O(n) re-read of the whole journal on every add_event.
         self._event_seq_cache: dict[str, tuple[int, int]] = {}
+        self.platform = None
+        self.lease = None
+        if getattr(self.settings, 'platform_enabled', False):
+            from src.platform_db import PlatformDB, TransactionLock
+            self.platform = PlatformDB(self.settings)
+            self.lock = TransactionLock(self.platform, 'ds-studio-store-v1')
+            self.lock.fence = self._assert_execution
+        if getattr(self.settings, 'worker_mode', 'single') == 'leased':
+            if not self.platform or self.settings.workflow_checkpoint_backend != 'postgres':
+                raise StoreError('Leased workers require platform PostgreSQL and PostgreSQL checkpoints', 422)
+            identifier(self.settings.cluster_storage_id)
+        elif (self.root / 'state/shared-storage.json').is_file():
+            raise StoreError('Shared storage requires leased mode in API and all Workers', 409, 'worker_mode_mismatch')
+
+    def _assert_execution(self, conn=None):
+        if self.lease is not None:
+            from src.leases import assert_lease
+            assert_lease(self, self.lease, conn)
+
+    def task_output_directory(self, task, base='script_output'):
+        if base not in {'script_output', 'report'}:
+            raise StoreError('Invalid output base', 422)
+        relative = f'{base}/{identifier(task.session_id)}/{identifier(task.task_id)}'
+        if self.lease is not None:
+            if task.task_id != self.lease.task_id:
+                raise StoreError('Execution task mismatch', 409)
+            relative += f'/attempt_{self.lease.token}'
+        return self.safe_path(relative)
+
+    def cache_path(self, name):
+        if getattr(self.settings, 'worker_mode', 'single') != 'leased':
+            return self.safe_path('state/' + name)
+        import tempfile
+        s = self.settings
+        address = [s.platform_db_host or s.db_host, s.platform_db_port or s.db_port,
+                   s.platform_db_name or s.db_name, s.platform_db_user]
+        deployment = hashlib.sha256(json.dumps(address).encode()).hexdigest()[:20]
+        base = Path(tempfile.gettempdir()) / 'ds-studio-cache' / identifier(s.cluster_storage_id) / deployment
+        base.mkdir(parents=True, exist_ok=True, mode=0o700)
+        path = (base / name).resolve()
+        if not path.is_relative_to(base.resolve()):
+            raise StoreError('Invalid cache path', 422)
+        return path
 
     def safe_path(self, relative: str | Path, under: str | Path | None = None) -> Path:
         candidate = Path(relative)
@@ -73,11 +119,19 @@ class Store:
 
     def read_json(self, relative: str, default: Any = None) -> Any:
         path = self.safe_path(relative)
+        from src.platform_db import managed_record
+        if self.platform and managed_record(relative):
+            return self.platform.read(path.relative_to(self.root).as_posix(), default)
         with self.lock:
             return json.loads(path.read_text(encoding='utf-8')) if path.exists() else default
 
     def write_json(self, relative: str, data: Any) -> None:
         path = self.safe_path(relative)
+        from src.platform_db import managed_record
+        if self.platform and managed_record(relative):
+            with self.lock:
+                self.platform.write(path.relative_to(self.root).as_posix(), data)
+            return
         with self.lock:
             path.parent.mkdir(parents=True, exist_ok=True)
             temp = path.with_name(path.name + '.' + new_id() + '.tmp')
@@ -108,20 +162,37 @@ class Store:
     def _save_index(self, name: str, data: dict) -> None:
         self.write_json(f'state/indexes/{name}.json', data)
 
-    def new_session(self, title: str = '新会话') -> dict:
+    def new_session(self, title: str = '新会话', *, private_channel: str | None = None) -> dict:
         session = dict(session_id=new_id(), title=title, created_at=utcnow(), messages=[], tasks=[])
+        if self.platform:
+            from src.platform_db import workspace_context, actor_context
+            session.update(workspace_id=(workspace_context.get() or {}).get('id', 'default'),
+                           created_by=(actor_context.get() or {}).get('id'))
+        if private_channel:
+            if not self.platform or not session.get('created_by') or not workspace_context.get():
+                raise StoreError('私有会话需要已绑定的平台账号。', 403)
+            session.update(channel=private_channel, private_owner=session['created_by'])
         self.write_json(f"state/sessions/{session['session_id']}.json", session)
         return session
 
     def list_sessions(self) -> list[dict]:
         with self.lock:
-            sessions = [self.read_json(str(p.relative_to(self.root))) for p in (self.root / 'state/sessions').glob('*.json')]
+            sessions = self.platform.list('state/sessions/') if self.platform else [self.read_json(str(p.relative_to(self.root))) for p in (self.root / 'state/sessions').glob('*.json')]
+            from src.platform_db import workspace_context
+            scope = workspace_context.get() if self.platform else None
+            if scope:
+                sessions = [s for s in sessions if record_visible(s, scope)]
             return sorted(sessions, key=lambda x: x['created_at'], reverse=True)
 
     def get_session(self, session_id: str) -> dict:
         session = self.read_json(f'state/sessions/{identifier(session_id)}.json')
         if session is None:
             raise StoreError('Session not found', 404, 'not_found')
+        if self.platform:
+            from src.platform_db import workspace_context
+            scope = workspace_context.get()
+            if not record_visible(session, scope):
+                raise StoreError('Session not found', 404, 'not_found')
         return session
 
     def append_message(self, session_id: str, role: str, content: str, **extra) -> dict:
@@ -142,6 +213,8 @@ class Store:
             raise StoreError('File not found or no longer available', 404, 'not_found')
         if item['source'] != 'kb' and item['session_id'] != session_id:
             raise StoreError('File does not belong to this session', 404, 'not_found')
+        if self.platform and item['source']!='kb':
+            self.get_session(item['session_id'])
         return item
 
     def resolve_file(self, file_id: str, session_id: str) -> Path:
@@ -224,8 +297,32 @@ class Store:
             if self.read_json(f'state/tasks/{identifier(spec.task_id)}.json'):
                 raise StoreError('Task already exists', 409, 'conflict')
             session = self.get_session(spec.session_id)
+            if metadata.get('kind', spec.intent) in {'message', 'business_metric', 'semantic_query'}:
+                from src.semantic_governance import SemanticGovernance
+                spec = SemanticGovernance(self).pin(spec)
+            limit = self.settings.workspace_daily_task_limit
+            if limit and metadata.get('kind', spec.intent) not in {'profile', 'kb_index', 'kb_refresh'}:
+                scope = session.get('workspace_id', 'default')
+                day = utcnow()[:10]
+                if self.platform:
+                    with self.platform.connection() as conn:
+                        consumed = conn.execute("""SELECT count(*) FROM ds_platform.records
+                            WHERE path LIKE 'state/tasks/%%' AND COALESCE(body->>'workspace_id','default')=%s
+                            AND LEFT(body->>'created_at',10)=%s
+                            AND COALESCE(body->>'kind',body->'spec'->>'intent','')
+                                NOT IN ('profile','kb_index','kb_refresh')""", (scope,day)).fetchone()[0]
+                else:
+                    consumed = sum(t.get('workspace_id','default') == scope and t['created_at'][:10] == day
+                        and t.get('kind', t['spec'].get('intent')) not in {'profile','kb_index','kb_refresh'}
+                        for t in self.list_tasks())
+                if consumed >= limit:
+                    raise StoreError('今日工作空间任务配额已用完，请明日再试。', 429, 'workspace_daily_quota')
             task = dict(task_id=spec.task_id, session_id=spec.session_id, spec=spec.model_dump(), status='queued', stage='queued',
                         created_at=utcnow(), updated_at=utcnow(), cancel_requested=False, result=None, final_response=None, **metadata)
+            if self.platform:
+                task['workspace_id'] = session.get('workspace_id', 'default')
+                if session.get('private_owner'):
+                    task['private_owner'] = session['private_owner']
             self.write_json(f'state/tasks/{spec.task_id}.json', task)
             session['tasks'].append(spec.task_id)
             self.write_json(f'state/sessions/{spec.session_id}.json', session)
@@ -236,11 +333,37 @@ class Store:
         task = self.read_json(f'state/tasks/{identifier(task_id)}.json')
         if task is None:
             raise StoreError('Task not found', 404, 'not_found')
+        if self.platform:
+            from src.platform_db import workspace_context
+            scope = workspace_context.get()
+            if not record_visible(task, scope):
+                raise StoreError('Task not found', 404, 'not_found')
         return task
 
-    def list_tasks(self) -> list[dict]:
+    def list_tasks(self, *, unfinished=False, session_id=None) -> list[dict]:
         with self.lock:
-            return sorted([self.read_json(p.relative_to(self.root).as_posix()) for p in (self.root / 'state/tasks').glob('*.json')], key=lambda t: (t['created_at'], t['task_id']))
+            if self.platform:
+                query = "SELECT body FROM ds_platform.records WHERE path LIKE 'state/tasks/%%'"
+                params = []
+                if unfinished:
+                    query += " AND NOT (body->>'status' = ANY(%s))"
+                    params.append(sorted(TERMINAL))
+                if session_id is not None:
+                    query += " AND body->>'session_id' = %s"
+                    params.append(session_id)
+                with self.platform.connection() as conn:
+                    tasks = [row[0] for row in conn.execute(query, params)]
+            else:
+                tasks = [self.read_json(p.relative_to(self.root).as_posix()) for p in (self.root / 'state/tasks').glob('*.json')]
+                if unfinished:
+                    tasks = [t for t in tasks if t['status'] not in TERMINAL]
+                if session_id is not None:
+                    tasks = [t for t in tasks if t['session_id'] == session_id]
+            from src.platform_db import workspace_context
+            scope = workspace_context.get() if self.platform else None
+            if scope:
+                tasks = [t for t in tasks if record_visible(t, scope)]
+            return sorted(tasks, key=lambda t: (t['created_at'], t['task_id']))
 
     def estimate_seconds(self, kind: str = 'message', *, report: bool | None = None,
                          sample: int = 10, within_days: float = 7) -> int | None:
@@ -262,8 +385,29 @@ class Store:
                 return None
             return seconds if seconds > 0 else None
 
+        if self.platform:
+            # An ETA needs timestamps and a report flag, never the full analysis payload.
+            from src.platform_db import actor_context, workspace_context
+            scope = workspace_context.get()
+            where = ""
+            args = [kind, cutoff]
+            if scope is not None:
+                where = """ AND COALESCE(body->>'workspace_id','default')=%s
+                            AND (body->>'private_owner' IS NULL OR body->>'private_owner'=%s)"""
+                args.extend([scope['id'], (actor_context.get() or {}).get('id')])
+            with self.platform.connection() as conn:
+                rows = conn.execute("""SELECT body->>'finished_at', body->>'started_at',
+                    body->>'created_at', COALESCE(body->'result'->'report_ids','[]'::jsonb)
+                    FROM ds_platform.records WHERE path LIKE 'state/tasks/%%'
+                    AND body->>'status'='succeeded' AND body->>'kind'=%s AND body->>'finished_at'>=%s"""
+                    + where + " ORDER BY body->>'created_at' DESC, body->>'task_id' DESC", args)
+                tasks = [dict(finished_at=end, started_at=start, created_at=created,
+                              kind=kind, status='succeeded', result={'report_ids': reports})
+                         for end, start, created, reports in rows]
+        else:
+            tasks = reversed(self.list_tasks())
         durations = []
-        for task in reversed(self.list_tasks()):
+        for task in tasks:
             if task.get('kind') != kind or task.get('status') != 'succeeded':
                 continue
             if (task.get('finished_at') or '') < cutoff:
@@ -317,12 +461,36 @@ class Store:
         """
         with self.lock:
             self.get_task(task_id)
+            if getattr(self.settings, 'worker_mode', 'single') == 'leased':
+                from psycopg.types.json import Jsonb
+                with self.platform.connection() as conn:
+                    last = conn.execute('SELECT max(seq) FROM ds_platform.task_events WHERE task_id=%s',
+                                        (task_id,)).fetchone()[0]
+                    if last is None:
+                        legacy = self.safe_path(f'state/tasks/{identifier(task_id)}.events.jsonl')
+                        if legacy.is_file():
+                            for line in legacy.read_text(encoding='utf-8').splitlines():
+                                try:
+                                    item = json.loads(line)
+                                except json.JSONDecodeError:
+                                    continue
+                                conn.execute('INSERT INTO ds_platform.task_events VALUES (%s,%s,%s) ON CONFLICT DO NOTHING',
+                                             (task_id, item['seq'], Jsonb(item)))
+                                last = max(last or 0, item['seq'])
+                    event = dict(seq=(last or 0)+1, type=event_type, message=message, created_at=utcnow(), **details)
+                    if self.lease:
+                        event.update(lease_owner=self.lease.owner, fencing_token=self.lease.token)
+                    conn.execute('INSERT INTO ds_platform.task_events VALUES (%s,%s,%s)',
+                                 (task_id, event['seq'], Jsonb(event)))
+                    return event
             path = self.safe_path(f'state/tasks/{identifier(task_id)}.events.jsonl')
             size = path.stat().st_size if path.exists() else 0
             cached_size, seq = self._event_seq_cache.get(task_id, (None, 0))
             if cached_size != size:
                 seq = self._parseable_event_count(path)
             event = dict(seq=seq + 1, type=event_type, message=message, created_at=utcnow(), **details)
+            if self.lease is not None:
+                event.update(lease_owner=self.lease.owner, fencing_token=self.lease.token)
             payload = (json.dumps(event, ensure_ascii=False, allow_nan=False) + '\n').encode('utf-8')
             with path.open('ab') as stream:
                 if size and size > 0:
@@ -339,6 +507,12 @@ class Store:
             return event
 
     def list_events(self, task_id: str, after: int = 0) -> list[dict]:
+        if getattr(self.settings, 'worker_mode', 'single') == 'leased':
+            with self.platform.connection() as conn:
+                rows = conn.execute('SELECT body FROM ds_platform.task_events WHERE task_id=%s AND seq>%s ORDER BY seq',
+                                    (identifier(task_id), after)).fetchall()
+            if rows:
+                return [r[0] for r in rows]
         path = self.safe_path(f'state/tasks/{identifier(task_id)}.events.jsonl')
         with self.lock:
             events = []
@@ -375,6 +549,8 @@ class Store:
         item = self._index('artifacts').get(identifier(artifact_id))
         if not item:
             raise StoreError('Artifact not found', 404, 'not_found')
+        if self.platform:
+            self.get_session(item['session_id'])
         return Artifact.model_validate(item)
 
     def resolve_artifact(self, artifact_id: str) -> Path:
@@ -389,6 +565,8 @@ class Store:
         return path
 
     def list_artifacts(self, task_id: str) -> list[Artifact]:
+        if self.platform:
+            self.get_task(task_id)
         return [Artifact.model_validate(x) for x in self._index('artifacts').values() if x['task_id'] == task_id]
 
     def save_analysis(self, analysis: AnalysisResult) -> AnalysisResult:
@@ -402,7 +580,36 @@ class Store:
             items = self._index('analyses')
             items[analysis.analysis_id] = dict(path=relative, session_id=analysis.session_id)
             self._save_index('analyses', items)
+            if analysis.status == 'completed' and analysis.metrics and (analysis.input_versions or analysis.db_refs):
+                for aid in analysis.table_ids + analysis.chart_ids + analysis.script_ids:
+                    self.resolve_artifact(aid)
+                task = self.get_task(analysis.task_id)
+                checkpoints = task.setdefault('verified_checkpoints', {})
+                checkpoints[analysis.analysis_id] = dict(path=relative, hash=file_hash(self.safe_path(relative)),
+                                                        verified_at=utcnow(), step='analysis_completed')
+                self.write_json(f'state/tasks/{analysis.task_id}.json', task)
         return analysis
+
+    def checkpoint_analyses(self, task_id: str) -> list[str]:
+        task = self.get_task(task_id)
+        verified = []
+        for aid, checkpoint in task.get('verified_checkpoints', {}).items():
+            try:
+                analysis = self.get_analysis(aid, task['session_id'])
+                if file_hash(self.safe_path(checkpoint['path'])) != checkpoint['hash']:
+                    continue
+                for artifact_id in analysis.table_ids + analysis.chart_ids + analysis.script_ids:
+                    self.resolve_artifact(artifact_id)
+                verified.append(aid)
+            except (StoreError, OSError, ValueError):
+                continue
+        return verified
+
+    def recovered_analysis_allowed(self, task, analysis):
+        origin = self.get_task(analysis.task_id)
+        return (origin['status'] in {'failed', 'interrupted', 'cancelled'}
+                and analysis.analysis_id in task.analysis_ids
+                and analysis.analysis_id in self.checkpoint_analyses(analysis.task_id))
 
     def get_analysis(self, analysis_id: str, session_id: str) -> AnalysisResult:
         item = self._index('analyses').get(identifier(analysis_id))
@@ -464,23 +671,32 @@ class Store:
         for index in indexes:
             self._save_index(index, {k: v for k, v in self._index(index).items() if v.get('session_id') != session_id})
         for task in tasks:
+            if self.platform:
+                self.platform.delete(f"state/tasks/{task['task_id']}.json")
+                if getattr(self.settings, 'worker_mode', 'single') == 'leased':
+                    with self.platform.connection() as conn:
+                        conn.execute('DELETE FROM ds_platform.task_events WHERE task_id=%s', (task['task_id'],))
+                        conn.execute('DELETE FROM ds_platform.task_leases WHERE task_id=%s', (task['task_id'],))
+                    self.platform.delete('state/indexes/task_budgets/' + task['task_id'] + '.json')
             for suffix in ('.json', '.events.jsonl'):
                 self.safe_path(f"state/tasks/{task['task_id']}{suffix}").unlink(missing_ok=True)
 
     def delete_session(self, session_id: str) -> None:
         with self.lock:
             self.get_session(session_id)
-            tasks = [t for t in self.list_tasks() if t['session_id'] == session_id]
+            tasks = self.list_tasks(session_id=session_id)
             if any(t['status'] not in TERMINAL for t in tasks):
                 raise StoreError('Cancel or finish active tasks before deleting session', 409, 'task_active')
             self._purge_session_data(session_id, tasks, keep_files=False)
-            self.safe_path(f'state/sessions/{session_id}.json').unlink()
+            if self.platform:
+                self.platform.delete(f'state/sessions/{session_id}.json')
+            self.safe_path(f'state/sessions/{session_id}.json').unlink(missing_ok=True)
 
     def clear_session(self, session_id: str) -> dict:
         """Drop conversation history and task results; keep uploaded files and sources."""
         with self.lock:
             session = self.get_session(session_id)
-            tasks = [t for t in self.list_tasks() if t['session_id'] == session_id]
+            tasks = self.list_tasks(session_id=session_id)
             if any(t['status'] not in TERMINAL for t in tasks):
                 raise StoreError('Cancel or finish active tasks before clearing the conversation', 409, 'task_active')
             waiting = [t for t in tasks if t['status'] == 'waiting_user']

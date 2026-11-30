@@ -1,11 +1,12 @@
 """Report DB provenance with real readonly PostgreSQL and temporary artifacts."""
 import json
+import os
 
 import pytest
 from bs4 import BeautifulSoup
 from openpyxl import load_workbook
 
-from src.config import Settings
+from src.config import Settings, get_settings
 from src.data import DataService
 from src.database import DatabaseService
 from src.reporting import ReportService
@@ -17,7 +18,9 @@ from src.storage import Store, StoreError, file_hash
 def database_report(tmp_path):
     # Reads the existing local readonly profile; never copies credentials into
     # generated artifacts, pytest parametrization, or test output.
-    settings = Settings(workspace=tmp_path)
+    if os.environ.get('DS_TEST_BUSINESS_DB') != '1':
+        pytest.skip('Opt-in readonly business database report validation')
+    settings = get_settings().model_copy(update={'workspace':tmp_path,'platform_enabled':False,'embedding_backend':'local'})
     if not settings.db_enabled:
         pytest.skip('Local PostgreSQL source is not configured')
     store = Store(settings)

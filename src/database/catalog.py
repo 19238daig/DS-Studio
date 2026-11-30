@@ -19,9 +19,11 @@ DESCRIPTIONS={
 def source_list(settings):
     if not settings.db_enabled:
         return []
+    from src.platform_db import workspace_context
+    scope = workspace_context.get() if getattr(settings, 'platform_enabled', False) else None
     return [dict(source_id=key,name=value['name'],kind='postgresql',schema='olist',readonly=True,
         configured=bool((settings.db_restricted_password if value['restricted'] else settings.db_password).get_secret_value()),
-        restricted=value['restricted']) for key,value in SOURCES.items()]
+        restricted=value['restricted']) for key,value in SOURCES.items() if scope is None or key in scope['sources']]
 
 
 def describe(connection,source_id):
@@ -65,3 +67,17 @@ def catalog(settings,source_id):
     with connect(settings,source_id) as c:
         with c.transaction():
             return describe(c,source_id)
+
+
+def search_schema(description, query, limit=4):
+    """Rank only the caller's already-authorized catalog; never run model SQL."""
+    from src.retrieval import bm25_scores
+    import json
+    tables=description.get('tables',[])
+    scores=bm25_scores(query,[json.dumps({k:t.get(k) for k in
+        ['name','description','columns','primary_key','foreign_keys']},ensure_ascii=False) for t in tables])
+    ranked=[dict(tables[i],relevance=round(scores[i],6))
+        for i in sorted(range(len(tables)),key=lambda i:-scores[i]) if scores[i]>0][:max(1,min(limit,8))]
+    return dict(source_id=description.get('source_id'),tables=ranked,
+        total_authorized_tables=len(tables),notes=description.get('notes',[]),
+        grain_warning='Aggregate each 1:N order detail before joining multiple detail sources.')

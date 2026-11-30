@@ -15,6 +15,7 @@ import subprocess
 PRIVATE_ROOTS = {'.runtime', '.venv', '.git', '.pytest_cache', 'kb', 'input', 'data',
                  'datasets', 'testing_dataset', 'local', 'state', 'memory',
                  'report', 'script_output', '__pycache__', 'node_modules'}
+PRIVATE_COMPONENTS = {'.runtime', '.venv', '.git', '.pytest_cache', '__pycache__', 'node_modules'}
 DATA_EXTENSIONS = {'.csv', '.tsv', '.xls', '.xlsx', '.parquet', '.arrow', '.feather',
                    '.jsonl', '.db', '.sqlite', '.sqlite3', '.dump', '.backup',
                    '.zip', '.7z', '.pem', '.key', '.p12'}
@@ -40,22 +41,55 @@ def upstream_design_reference(path: str) -> bool:
             path.startswith('skills/design/ui-ux-pro-max/scripts/tests/fixtures/catalogs/')) and path.endswith('.csv')
 
 
-def local_secrets(root: Path) -> list[tuple[str, bytes]]:
-    path = root / '.env'
-    if not path.is_file():
-        return []
+def local_secrets(root: Path, paths: list[Path] | None = None) -> list[tuple[str, bytes]]:
     found = []
-    for line in path.read_text(encoding='utf-8-sig').splitlines():
-        match = re.match(r'^\s*([A-Z][A-Z0-9_]*)\s*=\s*(.*?)\s*$', line)
-        if not match:
+    for path in paths if paths is not None else [root / '.env']:
+        if not path.is_file():
             continue
-        name, value = match.groups()
-        if not re.search(r'(?:API_KEY|PASSWORD|TOKEN|SECRET)$', name):
-            continue
-        value = value.strip('"\'')
-        if len(value) >= 8:
-            found.append((name, value.encode('utf-8')))
+        for line in path.read_text(encoding='utf-8-sig').splitlines():
+            match = re.match(r'^\s*([A-Z][A-Z0-9_]*)\s*=\s*(.*?)\s*$', line)
+            if not match:
+                continue
+            name, value = match.groups()
+            if not re.search(r'(?:API_KEY|PASSWORD|TOKEN|SECRET)$', name):
+                continue
+            value = value.strip('"\'')
+            if len(value) >= 8:
+                found.append((name, value.encode('utf-8')))
     return found
+
+
+def inspect_blob(path: str, content: bytes, mode: str, secrets: list[tuple[str, bytes]]) -> list[dict]:
+    """Shared byte-level policy for staged files and working-tree delivery bundles."""
+    issues = []
+    parsed = PurePosixPath(path)
+    if (not parsed.parts or parsed.is_absolute() or '..' in parsed.parts or '\\' in path or ':' in path or
+            (parsed.parts and parsed.parts[0].casefold() in PRIVATE_ROOTS) or
+            any(part.casefold() in PRIVATE_COMPONENTS for part in parsed.parts) or
+            (parsed.name.startswith('.env') and path != '.env.example') or
+            path.casefold() == '.streamlit/secrets.toml' or parsed.suffix.lower() == '.log'):
+        issues.append({'path': path, 'reason': 'private_or_runtime_path'})
+    if parsed.suffix.lower() in DATA_EXTENSIONS and not upstream_design_reference(path):
+        issues.append({'path': path, 'reason': 'dataset_archive_or_private_material'})
+    if mode not in {'100644', '100755'}:
+        issues.append({'path': path, 'reason': 'non_regular_file'})
+    if len(content) > 10 * 1024 * 1024:
+        issues.append({'path': path, 'reason': 'unexpected_large_file'})
+    for name, pattern in SECRET_PATTERNS.items():
+        if pattern.search(content):
+            issues.append({'path': path, 'reason': name})
+    for name, secret in secrets:
+        present = secret in content
+        # Short passwords can also be ordinary SQL identifiers. Only credential
+        # assignments/URLs count in that case; never print matched values.
+        if present and name.endswith('PASSWORD') and len(secret) < 12:
+            escaped = re.escape(secret)
+            assignment = rb'(?i)[a-z_]*password[a-z_]*\s*[=:]\s*[\x22\x27]?' + escaped + rb'(?:[\x22\x27\s,;]|$)'
+            url = rb'://[^\s/:]+:' + escaped + rb'@'
+            present = bool(re.search(assignment, content) or re.search(url, content))
+        if present:
+            issues.append({'path': path, 'reason': 'local_secret_value', 'configuration_name': name})
+    return issues
 
 
 def audit(root: Path, revision: str | None = None) -> dict:
@@ -90,33 +124,7 @@ def audit(root: Path, revision: str | None = None) -> dict:
             raise RuntimeError('Only regular source files may be published by this check.')
         size = int(header[2]); content = stream.read(size); stream.read(1)
         total += size
-        parsed = PurePosixPath(path)
-        if (parsed.parts[0].casefold() in PRIVATE_ROOTS or '__pycache__' in parsed.parts or
-                (parsed.name.startswith('.env') and path != '.env.example') or
-                path.casefold() == '.streamlit/secrets.toml' or
-                parsed.suffix.lower() == '.log'):
-            issues.append({'path': path, 'reason': 'private_or_runtime_path'})
-        if parsed.suffix.lower() in DATA_EXTENSIONS and not upstream_design_reference(path):
-            issues.append({'path': path, 'reason': 'dataset_archive_or_private_material'})
-        if mode not in {'100644', '100755'}:
-            issues.append({'path': path, 'reason': 'non_regular_file'})
-        if size > 10 * 1024 * 1024:
-            issues.append({'path': path, 'reason': 'unexpected_large_file'})
-        for name, pattern in SECRET_PATTERNS.items():
-            if pattern.search(content):
-                issues.append({'path': path, 'reason': name})
-        for name, secret in secrets:
-            present = secret in content
-            # A short password can also be an ordinary SQL identifier (for
-            # example a role name). Require credential context in that case;
-            # never publish a literal password assignment or credential URL.
-            if present and name.endswith('PASSWORD') and len(secret) < 12:
-                escaped = re.escape(secret)
-                assignment = rb'(?i)[a-z_]*password[a-z_]*\s*[=:]\s*[\x22\x27]?' + escaped + rb'(?:[\x22\x27\s,;]|$)'
-                url = rb'://[^\s/:]+:' + escaped + rb'@'
-                present = bool(re.search(assignment, content) or re.search(url, content))
-            if present:
-                issues.append({'path': path, 'reason': 'local_secret_value', 'configuration_name': name})
+        issues.extend(inspect_blob(path, content, mode, secrets))
     return {'ok': not issues, 'file_count': len(records), 'total_bytes': total,
             'design_reference_csv_count': sum(upstream_design_reference(p) for p in paths),
             'issues': issues}

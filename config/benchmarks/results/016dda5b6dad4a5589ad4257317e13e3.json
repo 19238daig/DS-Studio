@@ -1,0 +1,62 @@
+{
+  "version": "synthetic-live-v1",
+  "run_id": "016dda5b6dad4a5589ad4257317e13e3",
+  "started_at": "2026-11-14T13:11:54.960918+00:00",
+  "scope": "synthetic_cases_only",
+  "implementation_fingerprint": "00acb4261e833e0d114c5c27802ebaadb6e2d3830d60e648fead3c3b533b9c83",
+  "source_unchanged": true,
+  "requested_case_ids": [
+    "file-positive-dispersion",
+    "report-5"
+  ],
+  "repetitions": 1,
+  "planned": 2,
+  "executed": 2,
+  "passed": 2,
+  "complete": true,
+  "stop_reason": null,
+  "scoring_version": "business-v2-explicit-metric-aliases",
+  "budget": {
+    "model_calls": 19,
+    "accounted_tokens": 1841194,
+    "reserved_tokens": 0,
+    "tool_calls": 19,
+    "unknown_usage_calls": 0,
+    "token_budget": 2000000,
+    "max_model_calls": 10000,
+    "accounting": "actual_or_conservative_estimate"
+  },
+  "groups": [
+    {
+      "variant": "seven",
+      "samples": 2,
+      "passed": 2,
+      "p50_seconds": 42.883,
+      "p95_seconds": 49.213,
+      "actual_reported_tokens": 105538,
+      "model_calls": 19,
+      "unreported_calls": 0,
+      "missing_archives": 0,
+      "usd_per_pass": null
+    }
+  ],
+  "cases": [
+    {
+      "case_id": "report-5",
+      "variant": "seven",
+      "repetition": 0,
+      "passed": true,
+      "task_id": "cb7159b3cf4f41738cadee983429fd76",
+      "latency_seconds": 36.554
+    },
+    {
+      "case_id": "file-positive-dispersion",
+      "variant": "seven",
+      "repetition": 0,
+      "passed": true,
+      "task_id": "4b30e1c1a39e4021a1c1a7a1bd7974cd",
+      "latency_seconds": 49.213
+    }
+  ],
+  "note": "Small diagnostic sample. Compare only identical case sets, model options and implementation fingerprints. Not 100-case model accuracy."
+}

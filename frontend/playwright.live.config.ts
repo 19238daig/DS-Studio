@@ -1,4 +1,6 @@
 import { defineConfig } from '@playwright/test';
+const port = Number(process.env.DS_LIVE_PORT ?? 8000);
+if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid local smoke-test port');
 export default defineConfig({
   testDir: './tests/live',
   workers: 1,
@@ -6,7 +8,7 @@ export default defineConfig({
   reporter: 'list',
   outputDir: 'test-results/live',
   use: {
-    baseURL: 'http://127.0.0.1:8000',
+    baseURL: 'http://127.0.0.1:' + port,
     browserName: 'chromium',
     channel: 'msedge',
     headless: true,

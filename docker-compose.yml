@@ -1,0 +1,156 @@
+# Reuses the existing host PostgreSQL 18. Never initializes or replaces business tables.
+name: ds-studio
+x-environment: &environment
+  DS_WORKSPACE: /workspace
+  API_KEY: ${API_KEY:-}
+  BASE_URL: ${BASE_URL:-https://dashscope.aliyuncs.com/compatible-mode/v1}
+  MAIN_MODEL: ${MAIN_MODEL:-qwen3.8-flash}
+  ANALYST_MODEL: ${ANALYST_MODEL:-qwen3.7-plus-2026-05-26}
+  REPORT_MODEL: ${REPORT_MODEL:-qwen3.7-plus-2026-05-26}
+  MAIN_ENABLE_THINKING: ${MAIN_ENABLE_THINKING:-false}
+  ANALYST_ENABLE_THINKING: ${ANALYST_ENABLE_THINKING:-true}
+  REPORT_ENABLE_THINKING: ${REPORT_ENABLE_THINKING:-false}
+  REPORT_TEMPERATURE: ${REPORT_TEMPERATURE:-off}
+  MAX_TOOL_CALLS: ${MAX_TOOL_CALLS:-256}
+  MAX_AGENT_STEPS: ${MAX_AGENT_STEPS:-1024}
+  TASK_TIMEOUT_SECONDS: ${TASK_TIMEOUT_SECONDS:-3600}
+  WARM_EXECUTOR: ${WARM_EXECUTOR:-true}
+  WORKER_MODE: ${WORKER_MODE:-single}
+  WORKER_LEASE_SECONDS: ${WORKER_LEASE_SECONDS:-60}
+  CLUSTER_STORAGE_ID: ${CLUSTER_STORAGE_ID:-}
+  WORKFLOW_CHECKPOINT_BACKEND: ${WORKFLOW_CHECKPOINT_BACKEND:-sqlite}
+  MODEL_STREAMING_ENABLED: 'true'
+  SSE_STREAM_ENABLED: 'true'
+  CONTEXT_POLICY: enforce
+  WORKFLOW_FAST_PATHS: 'true'
+  WORKFLOW_V2_ENABLED: ${WORKFLOW_V2_ENABLED:-false}
+  WORKFLOW_MAX_NODES: ${WORKFLOW_MAX_NODES:-8}
+  WORKFLOW_MAX_PARALLEL: ${WORKFLOW_MAX_PARALLEL:-2}
+  WORKFLOW_NODE_ATTEMPTS: ${WORKFLOW_NODE_ATTEMPTS:-2}
+  WORKFLOW_MAX_MODEL_CALLS: ${WORKFLOW_MAX_MODEL_CALLS:-12}
+  WORKFLOW_TOKEN_BUDGET: ${WORKFLOW_TOKEN_BUDGET:-160000}
+  WORKFLOW_TIMEOUT_SECONDS: ${WORKFLOW_TIMEOUT_SECONDS:-300}
+  PLANNER_MODEL: ${PLANNER_MODEL:-}
+  RETRIEVER_MODEL: ${RETRIEVER_MODEL:-}
+  SQL_ANALYST_MODEL: ${SQL_ANALYST_MODEL:-}
+  VERIFIER_MODEL: ${VERIFIER_MODEL:-}
+  EMBEDDING_BACKEND: ${EMBEDDING_BACKEND:-auto}
+  OLLAMA_URL: ${CONTAINER_OLLAMA_URL:-http://host.docker.internal:11434}
+  DB_ENABLED: ${DB_ENABLED:-false}
+  DB_HOST: ${CONTAINER_DB_HOST:-host.docker.internal}
+  DB_PORT: ${DB_PORT:-5432}
+  DB_NAME: ${DB_NAME:-agent_conn}
+  DB_USER: ${DB_USER:-}
+  DB_PASSWORD: ${DB_PASSWORD:-}
+  DB_RESTRICTED_USER: ${DB_RESTRICTED_USER:-}
+  DB_RESTRICTED_PASSWORD: ${DB_RESTRICTED_PASSWORD:-}
+  PLATFORM_ENABLED: ${PLATFORM_ENABLED:-false}
+  PLATFORM_DB_HOST: ${CONTAINER_DB_HOST:-host.docker.internal}
+  PLATFORM_DB_PORT: ${PLATFORM_DB_PORT:-5432}
+  PLATFORM_DB_NAME: ${PLATFORM_DB_NAME:-agent_conn}
+  PLATFORM_DB_USER: ${PLATFORM_DB_USER:-}
+  PLATFORM_DB_PASSWORD: ${PLATFORM_DB_PASSWORD:-}
+  PRICING_OVERRIDES: ${PRICING_OVERRIDES:-}
+  LLM_FALLBACKS: ${LLM_FALLBACKS:-}
+  OTEL_ENDPOINT: ${OTEL_ENDPOINT:-}
+  DOCKER_IMAGE: ${DOCKER_IMAGE:-ds-analysis:local}
+
+x-volumes: &volumes
+  - ${DS_DATA_ROOT:-.}/state:/workspace/state
+  - ${DS_DATA_ROOT:-.}/input:/workspace/input
+  - ${DS_DATA_ROOT:-.}/KB:/workspace/KB
+  - ${DS_DATA_ROOT:-.}/report:/workspace/report
+  - ${DS_DATA_ROOT:-.}/memory:/workspace/memory
+  - ${DS_DATA_ROOT:-.}/script_output:/workspace/script_output
+
+services:
+  volume-init:
+    image: ds-studio-app:local
+    user: '0:0'
+    environment:
+      APP_UID: ${DS_UID:-1000}
+      APP_GID: ${DS_GID:-1000}
+    volumes:
+      - sandbox:/sandbox
+    command: ['python', '-c', "import os; os.chown('/sandbox',int(os.environ['APP_UID']),int(os.environ['APP_GID'])); os.chmod('/sandbox',0o750)"]
+    restart: 'no'
+  api:
+    image: ds-studio-app:local
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.app
+    environment: *environment
+    volumes: *volumes
+    user: '${DS_UID:-1000}:${DS_GID:-1000}'
+    ports:
+      - '127.0.0.1:${DS_HTTP_PORT:-8000}:8000'
+    extra_hosts: ['host.docker.internal:host-gateway']
+    depends_on:
+      worker:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', 'python', '-c', "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/ready',timeout=5)"]
+      interval: 15s
+      timeout: 6s
+      retries: 5
+      start_period: 30s
+    init: true
+    restart: unless-stopped
+    security_opt: ['no-new-privileges:true']
+    cap_drop: ['ALL']
+
+  feishu:
+    profiles: ['feishu']
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.feishu
+    image: ds-studio-feishu:local
+    command: ['python', '-m', 'src.channels.feishu']
+    env_file: ${FEISHU_ENV_FILE:-.env.feishu}
+    environment: *environment
+    volumes: *volumes
+    extra_hosts: ['host.docker.internal:host-gateway']
+    init: true
+    restart: unless-stopped
+    security_opt: ['no-new-privileges:true']
+    cap_drop: ['ALL']
+
+  worker:
+    image: ds-studio-app:local
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.app
+    command: ['python', 'worker.py']
+    environment:
+      <<: *environment
+      SANDBOX_SHARED_VOLUME: ${DS_SANDBOX_VOLUME:-ds-studio-sandbox}
+      SANDBOX_SHARED_ROOT: /sandbox
+    volumes:
+      - ${DS_DATA_ROOT:-.}/state:/workspace/state
+      - ${DS_DATA_ROOT:-.}/input:/workspace/input
+      - ${DS_DATA_ROOT:-.}/KB:/workspace/KB
+      - ${DS_DATA_ROOT:-.}/report:/workspace/report
+      - ${DS_DATA_ROOT:-.}/memory:/workspace/memory
+      - ${DS_DATA_ROOT:-.}/script_output:/workspace/script_output
+      - sandbox:/sandbox
+      - /var/run/docker.sock:/var/run/docker.sock
+    # The trusted coordinator needs the Docker socket; generated Python never receives it.
+    user: '${DS_UID:-1000}:${DS_GID:-1000}'
+    group_add: ['${DOCKER_GID:-0}']
+    depends_on:
+      volume-init:
+        condition: service_completed_successfully
+    extra_hosts: ['host.docker.internal:host-gateway']
+    healthcheck:
+      test: ['CMD', 'python', '-m', 'src.worker_health']
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 40s
+    init: true
+    restart: unless-stopped
+    security_opt: ['no-new-privileges:true']
+
+volumes:
+  sandbox:
+    name: ${DS_SANDBOX_VOLUME:-ds-studio-sandbox}

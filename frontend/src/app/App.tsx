@@ -21,11 +21,15 @@ import {
   Input,
   Modal,
   Select,
-  Spin,
   Tooltip,
 } from 'antd';
 import {
-  BarChartOutlined,
+  MessageOutlined,
+  FolderOpenOutlined,
+  HistoryOutlined,
+  BookOutlined,
+  ControlOutlined,
+  DownOutlined,
   PlusOutlined,
   DeleteOutlined,
   MenuFoldOutlined,
@@ -40,17 +44,19 @@ import {
   ClearOutlined,
 } from '@ant-design/icons';
 import { api } from '../shared/api/client';
-import type { Health, Session } from '../shared/api/types';
 import { terminal } from '../shared/api/types';
-import { emptyDraft, useUI } from '../shared/state';
-import { Blank, ErrorNotice, errorMessage, Loading } from '../shared/ui';
+import { useUI } from '../shared/state';
+import { Blank, ErrorNotice, errorMessage, Loading, Status } from '../shared/ui';
 import { SourcePicker, useFiles } from '../features/datasets/Sources';
 import { TaskInspector, ActivityPage } from '../features/tasks/Tasks';
 import { Conversation } from '../features/conversation/Conversation';
 import { ReportsPage, ReportViewer } from '../features/reports/Reports';
 import { useTaskStream } from '../features/tasks/useTaskStream';
 import styles from './App.module.css';
+import { StudioMark } from '../shared/StudioMark';
+import { AuthGate, AccountControl } from '../features/engineering/Accounts';
 const Memory = lazy(() => import('../features/memory/Memory'));
+const Engineering = lazy(() => import('../features/engineering/Engineering'));
 
 class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
   state: { error: Error | null } = { error: null };
@@ -72,6 +78,7 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | 
 export function App() {
   return (
     <ErrorBoundary>
+      <AuthGate>
       <BrowserRouter>
         <Routes>
           <Route path="/" element={<Home />} />
@@ -87,6 +94,7 @@ export function App() {
           />
         </Routes>
       </BrowserRouter>
+      </AuthGate>
     </ErrorBoundary>
   );
 }
@@ -127,14 +135,10 @@ function Home() {
   return (
     <div className="ds-onboarding">
       <span className="ds-brand-mark">
-        <BarChartOutlined />
+        <StudioMark />
       </span>
       <h1>DS Studio</h1>
-      <p>
-        让数据问题成为清晰结论。
-        <br />
-        建立第一个工作空间，选择你的数据开始分析。
-      </p>
+      <p>创建对话后即可提问，助手会为本次分析匹配可用来源。</p>
       <Button type="primary" size="large" icon={<PlusOutlined />} loading={busy} onClick={create}>
         创建第一个对话
       </Button>
@@ -142,12 +146,52 @@ function Home() {
   );
 }
 const tabs = [
-  { key: 'chat', label: '数据对话' },
-  { key: 'data', label: '数据与知识库' },
-  { key: 'reports', label: '文件与报告' },
-  { key: 'activity', label: '提问日志' },
-  { key: 'memory', label: 'Agent 记忆' },
+  { key: 'chat', label: '数据对话', icon: MessageOutlined },
+  { key: 'data', label: '数据与知识库', icon: DatabaseOutlined },
+  { key: 'reports', label: '文件与报告', icon: FolderOpenOutlined },
+  { key: 'activity', label: '提问日志', icon: HistoryOutlined },
+  { key: 'memory', label: 'Agent 记忆', icon: BookOutlined },
+  { key: 'engineering', label: '工程中心', icon: ControlOutlined },
 ];
+function WorkspaceNav({ sid, view }: { sid: string; view: string }) {
+  const navigate = useNavigate();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const tools = tabs.slice(3);
+  const activeTool = tools.some((tool) => tool.key === view);
+  return (
+    <nav className={styles.tabs} aria-label="工作台导航">
+        {tabs.slice(0, 3).map(t => (
+          <Link key={t.key} aria-current={view === t.key ? 'page' : undefined}
+            to={`/sessions/${sid}/${t.key}`}>
+            <t.icon aria-hidden="true" /><span>{t.label}</span>
+          </Link>
+        ))}
+      <Dropdown
+        trigger={['click']}
+        open={menuOpen}
+        onOpenChange={setMenuOpen}
+        menu={{
+          selectable: true,
+          selectedKeys: activeTool ? [view] : [],
+          items: tools.map((tool) => ({ key: tool.key, label: tool.label, icon: <tool.icon aria-hidden="true" /> })),
+          onClick: ({ key }) => {
+            setMenuOpen(false);
+            navigate(`/sessions/${sid}/${key}`);
+          },
+        }}
+      >
+        <Button
+          type="text"
+          className={activeTool ? styles.activeTools : undefined}
+          aria-haspopup="menu"
+          aria-expanded={menuOpen}
+        >
+          更多工具 <DownOutlined aria-hidden="true" />
+        </Button>
+      </Dropdown>
+    </nav>
+  );
+}
 function Workbench() {
   const { sessionId: sid = '', page, artifactId } = useParams();
   const screens = Grid.useBreakpoint();
@@ -182,9 +226,11 @@ function Workbench() {
     refetchInterval: (q) =>
       q.state.data && terminal.has(q.state.data.status)
         ? false
-        : streamConnectedRef.current
-          ? 10000
-          : 3000,
+        : q.state.data?.cancel_requested === true
+          ? 1000
+          : streamConnectedRef.current
+            ? 10000
+            : 3000,
   });
   const onFinal = useCallback(() => {
     void query.invalidateQueries({ queryKey: ['task', tid] });
@@ -207,7 +253,8 @@ function Workbench() {
   const [left, setLeft] = useState(false),
     [right, setRight] = useState(false),
     [filter, setFilter] = useState(''),
-    [deleting, setDeleting] = useState(false),
+    [allSessions, setAllSessions] = useState(false),
+    [choosingData, setChoosingData] = useState(false),
     [actionBusy, setActionBusy] = useState(false),
     [confirmAction, setConfirmAction] = useState<{ action: 'delete' | 'clear'; id: string }>(),
     [renaming, setRenaming] = useState<{ id: string; title: string }>();
@@ -237,7 +284,6 @@ function Workbench() {
       query.removeQueries({ queryKey: ['session', id] });
       query.removeQueries({ queryKey: ['files', id] });
       await query.invalidateQueries({ queryKey: ['sessions'] });
-      setDeleting(false);
       setConfirmAction(undefined);
       if (id === sid) navigate('/');
     } catch (e) {
@@ -282,18 +328,26 @@ function Workbench() {
       setActionBusy(false);
     }
   }
+  const sessionFilter = filter.trim().toLowerCase();
+  const matchingSessions = (sessions.data?.items ?? []).filter((session) =>
+    session.title.toLowerCase().includes(sessionFilter),
+  );
+  const visibleSessions = allSessions || sessionFilter
+    ? matchingSessions
+    : matchingSessions.filter((session, index) => index < 8 || session.session_id === sid);
   const side = (
     <>
       <div className={styles.brand}>
         <span className="ds-brand-mark">
-          <BarChartOutlined />
+          <StudioMark />
         </span>
         <div>
           <strong>DS Studio</strong>
           <small>数据分析工作台</small>
         </div>
       </div>
-      <Button type="primary" block icon={<PlusOutlined />} onClick={create}>
+      <AccountControl />
+      <Button type="primary" block icon={<PlusOutlined aria-hidden="true" />} onClick={create}>
         新建对话
       </Button>
       <div className="ds-section-title ds-recent-label">最近会话</div>
@@ -306,24 +360,21 @@ function Workbench() {
         allowClear
       />
       <nav className={styles.sessionList} aria-label="最近会话">
-        {sessions.data?.items
-          .filter((s) => s.title.toLowerCase().includes(filter.toLowerCase()))
-          .map((s) => (
+        {visibleSessions.map((s) => (
             <div
               key={s.session_id}
               className={`${styles.sessionItem} ${s.session_id === sid ? styles.activeSession : ''}`}
             >
-              <Link to={`/sessions/${s.session_id}/chat`} onClick={() => setLeft(false)}>
-                <span className={styles.sessionDot} />
+              <Link to={`/sessions/${s.session_id}/chat`} aria-current={s.session_id === sid ? 'true' : undefined} onClick={() => setLeft(false)}>
                 <span>{s.title || '新会话'}</span>
               </Link>
               <Dropdown
                 trigger={['click']}
                 menu={{
                   items: [
-                    { key: 'rename', icon: <EditOutlined />, label: '重命名' },
-                    { key: 'clear', icon: <ClearOutlined />, label: '清空记录' },
-                    { key: 'delete', icon: <DeleteOutlined />, label: '删除对话', danger: true },
+                    { key: 'rename', icon: <EditOutlined aria-hidden="true" />, label: '重命名' },
+                    { key: 'clear', icon: <ClearOutlined aria-hidden="true" />, label: '清空记录' },
+                    { key: 'delete', icon: <DeleteOutlined aria-hidden="true" />, label: '删除对话', danger: true },
                   ],
                   onClick: ({ key }) => {
                     if (key === 'rename') setRenaming({ id: s.session_id, title: s.title || '' });
@@ -342,15 +393,17 @@ function Workbench() {
             </div>
           ))}
       </nav>
-      <div className={styles.sources}>
-        <SourcePicker key={sid} sid={sid} health={health.data} />
-      </div>
+      {sessionFilter && !visibleSessions.length && <p className="ds-hint">没有找到匹配的对话。</p>}
+      {!sessionFilter && matchingSessions.length > 8 && (
+        <Button type="text" block aria-expanded={allSessions} onClick={() => setAllSessions(!allSessions)}>
+          {allSessions ? '收起较早对话' : '查看较早对话'}
+        </Button>
+      )}
     </>
   );
   const inspector = (
     <>
       <div className={styles.inspectorHead}>
-        <h2>任务状态</h2>
         {session.data?.question_logs?.length ? (
           <Select
             aria-label="选择任务记录"
@@ -373,16 +426,21 @@ function Workbench() {
       {isDesktop && <aside className={styles.sidebar}>{side}</aside>}
       <main className={styles.main}>
         <header className={styles.topbar}>
-          <div className={styles.breadcrumb}>
+          <div className={styles.pageIdentity}>
             <Button
               className="ds-mobile-nav"
-              aria-label="打开会话与数据"
+              aria-label="打开会话列表"
+              aria-haspopup="dialog"
+              aria-expanded={left}
               icon={<MenuFoldOutlined />}
               onClick={() => setLeft(true)}
             />
-            <span>工作空间</span>
-            <span>/</span>
-            <strong>{session.data?.title || '正在载入…'}</strong>
+            <div className={styles.heading}>
+              <h1>{tabs.find((t) => t.key === view)?.label ?? '数据对话'}</h1>
+              <p title={session.data?.title}>{session.data?.title || '正在载入会话…'}
+                {session.data?.channel === 'feishu' && ' · 飞书会话，仅本人可见'}
+              </p>
+            </div>
           </div>
           <div className={styles.topActions}>
             <Badge
@@ -392,12 +450,13 @@ function Workbench() {
                   ? '服务连接中断'
                   : health.data?.worker.ready
                     ? '分析服务已就绪'
-                    : '等待 Worker'
+                    : '分析服务准备中'
               }
             />
             <Tooltip title="重新读取会话">
               <Button
                 aria-label="刷新当前会话"
+                className={styles.refresh}
                 type="text"
                 icon={<ReloadOutlined />}
                 onClick={() => {
@@ -412,43 +471,27 @@ function Workbench() {
               icon={theme === 'light' ? <MoonOutlined /> : <SunOutlined />}
               onClick={toggle}
             />
-            <Button
-              aria-label="删除当前会话"
-              type="text"
-              icon={<DeleteOutlined />}
-              onClick={() => setDeleting(true)}
-            />
+            {view !== 'engineering' && <Button
+              className={styles.taskDetails}
+              aria-haspopup="dialog"
+              aria-expanded={right}
+              icon={<InfoCircleOutlined aria-hidden="true" />}
+              onClick={() => setRight(true)}
+            >
+              任务详情
+            </Button>}
           </div>
         </header>
-        <div className={styles.heading}>
-          <div>
-            <h1>{tabs.find((t) => t.key === view)?.label ?? '数据对话'}</h1>
-            <p>查询指标、探索数据，或继续修改已有报告。</p>
-          </div>
-          <Button
-            aria-label="任务与来源"
-            className="ds-inspector-toggle"
-            icon={<InfoCircleOutlined />}
-            onClick={() => setRight(true)}
-          >
-            任务与来源
-          </Button>
+        <div className={styles.viewHeader}>
+          <WorkspaceNav sid={sid} view={view} />
+          {view === 'chat' && task.data && (
+            <div className={styles.latestStatus}><Status state={task.data.status} /></div>
+          )}
         </div>
-        <nav className={styles.tabs} aria-label="工作台导航">
-          {tabs.map((t) => (
-            <Link
-              key={t.key}
-              className={view === t.key ? styles.activeTab : ''}
-              to={`/sessions/${sid}/${t.key}`}
-            >
-              {t.label}
-            </Link>
-          ))}
-        </nav>
         {health.error && (
           <Alert type="warning" showIcon title="后端连接暂不可用，已保存的数据不会被清除。" />
         )}
-        <div className={styles.workspace}>
+        <div className={`${styles.workspace} ${view === 'chat' ? styles.chatWorkspace : ''}`}>
           <section className={styles.content} aria-label="当前工作区">
             {session.isPending ? (
               <Loading />
@@ -457,25 +500,20 @@ function Workbench() {
             ) : session.data ? (
               <>
                 {view === 'chat' ? (
-                  <>
-                    <div className={styles.conversationTitle}>
-                      <strong>当前对话</strong>
-                      <small>对话与结果自动保存</small>
-                    </div>
                     <Conversation
                       session={session.data}
                       task={task.data}
                       stream={stream}
                       health={health.data}
                       files={files}
+                      onChooseData={() => setChoosingData(true)}
                     />
-                  </>
                 ) : view === 'data' ? (
                   <div className="ds-page-content">
                     <div className="ds-page-heading">
                       <div>
                         <h2>数据与知识库</h2>
-                        <p>选择来源、检查字段和画像，再发起分析。</p>
+                        <p>浏览可用来源、检查字段，或限定下次提问使用的数据。</p>
                       </div>
                       <DatabaseOutlined />
                     </div>
@@ -491,6 +529,8 @@ function Workbench() {
                       setRight(true);
                     }}
                   />
+                ) : view === 'engineering' ? (
+                  <Suspense fallback={<Loading />}><Engineering /></Suspense>
                 ) : view === 'memory' ? (
                   <Suspense fallback={<Loading />}>
                     <Memory />
@@ -504,38 +544,31 @@ function Workbench() {
               </>
             ) : null}
           </section>
-          <aside className={styles.inspector} aria-label="当前任务检查面板">
-            {inspector}
-          </aside>
         </div>
       </main>
       <Drawer
-        title="会话与数据"
+        title="我的会话"
         placement="left"
         open={left}
         onClose={() => setLeft(false)}
-        size={320}
+        size="min(320px, 100vw)"
         className="ds-side-drawer"
       >
         {side}
       </Drawer>
-      <Drawer title="任务与来源" open={right} onClose={() => setRight(false)} size={360}>
+      <Drawer title="任务与来源" open={right} onClose={() => setRight(false)} size="min(440px, 100vw)" destroyOnHidden>
         {inspector}
       </Drawer>
-      <Modal
-        title="删除当前会话？"
-        open={deleting}
-        onCancel={() => setDeleting(false)}
-        onOk={() => remove(sid)}
-        confirmLoading={actionBusy}
-        okText="删除会话"
-        cancelText="保留"
-        okButtonProps={{ danger: true }}
+      <Drawer
+        title="添加或选择数据"
+        open={choosingData}
+        onClose={() => setChoosingData(false)}
+        size="min(460px, 100vw)"
+        destroyOnHidden
+        extra={<Button onClick={() => setChoosingData(false)}>返回提问</Button>}
       >
-        <p>
-          将删除本会话的消息、任务与产物，知识库和其他会话不受影响。正在执行的任务请先取消并等待结束。
-        </p>
-      </Modal>
+        <SourcePicker key={sid} sid={sid} health={health.data} />
+      </Drawer>
       <Modal
         title={confirmAction?.action === 'clear' ? '清空对话记录？' : '删除对话？'}
         open={!!confirmAction}

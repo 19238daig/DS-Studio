@@ -18,14 +18,19 @@ def get_reranker(settings) -> object | None:
     path = str(getattr(settings, 'reranker_model_path', '') or '').strip()
     if not path:
         return None
+    cache_key=path+':'+getattr(settings,'reranker_dtype','float16')
     with _LOCK:
-        if path not in _CACHED:
+        if cache_key not in _CACHED:
             try:
                 from sentence_transformers import CrossEncoder
-                _CACHED[path] = CrossEncoder(path)
-            except Exception:
-                _CACHED[path] = None
-        return _CACHED[path]
+                import torch
+                _CACHED[cache_key] = CrossEncoder(path, max_length=512, device='cpu',
+                    model_kwargs={'torch_dtype':getattr(torch,getattr(settings,'reranker_dtype','float16'))})
+            except Exception as exc:
+                import logging
+                logging.getLogger(__name__).warning('Reranker load unavailable: %s',type(exc).__name__)
+                _CACHED[cache_key] = None
+        return _CACHED[cache_key]
 
 
 def rerank(settings, query: str, candidates: list[dict], text_key: str = 'text',
@@ -35,7 +40,14 @@ def rerank(settings, query: str, candidates: list[dict], text_key: str = 'text',
     if model is None or not candidates:
         return candidates, False
     pairs = [(query, str(candidate.get(text_key, ''))) for candidate in candidates]
-    scores = model.predict(pairs)
+    try:
+        # Bound CPU/GPU activation memory; the candidate list may contain long
+        # multilingual chunks. Failed inference preserves the hybrid ordering.
+        scores = model.predict(pairs, batch_size=1, show_progress_bar=False)
+    except Exception as exc:
+        import logging
+        logging.getLogger(__name__).warning('Reranker inference unavailable: %s', type(exc).__name__)
+        return candidates[:top_k] if top_k else candidates, False
     order = sorted(range(len(candidates)), key=lambda i: -float(scores[i]))
     reranked = [candidates[i] for i in order]
     if top_k:

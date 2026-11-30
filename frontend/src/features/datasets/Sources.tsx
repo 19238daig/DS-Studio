@@ -12,7 +12,7 @@ import {
 } from '@ant-design/icons';
 import { api, uploadFiles } from '../../shared/api/client';
 import type { Catalog, Dataset, Health, Profile, DatabasePreview } from '../../shared/api/types';
-import { useUI, emptyDraft } from '../../shared/state';
+import { useUI, emptyDraft, draftSourceMode } from '../../shared/state';
 import { Blank, bytes, ErrorNotice, errorMessage } from '../../shared/ui';
 
 interface FileNode extends TreeDataNode {
@@ -104,10 +104,10 @@ function UploadBox({ sid, health }: { sid: string; health?: Health }) {
       const result = await uploadFiles(sid, files, setProgress, abort.signal);
       const before = useUI.getState().drafts[sid] ?? emptyDraft;
       const next = [...new Set([...before.fileIds, ...result.items.map((f) => f.file_id)])];
-      if (next.length <= 10) patch(sid, { fileIds: next });
+      if (draftSourceMode(before) === 'manual' && next.length <= 10) patch(sid, { fileIds: next });
       void query.invalidateQueries({ queryKey: ['files', sid] });
       void query.invalidateQueries({ queryKey: ['session', sid] });
-      void message.success('传输完成，文件画像将在后台处理。');
+      void message.success('文件已加入本会话，可在问题中引用。');
     } catch (e) {
       if ((e as Error).name !== 'AbortError') void message.error(errorMessage(e));
       else void message.info('上传已取消，已运行的分析任务不受影响。');
@@ -155,7 +155,7 @@ function UploadBox({ sid, health }: { sid: string; health?: Health }) {
     </div>
   );
 }
-function DatabasePicker({ sid }: { sid: string }) {
+function DatabasePicker({ sid, manual }: { sid: string; manual: boolean }) {
   const draft = useUI((s) => s.drafts[sid] ?? emptyDraft);
   const patch = useUI((s) => s.patch);
   const sources = useQuery({ queryKey: ['sources'], queryFn: ({ signal }) => api.sources(signal) });
@@ -167,6 +167,8 @@ function DatabasePicker({ sid }: { sid: string }) {
       </div>
       {sources.error ? (
         <ErrorNotice error={sources.error} />
+      ) : !manual ? (
+        (sources.data?.items ?? []).filter(s => s.configured).map(s => <p key={s.source_id}>{s.name}</p>)
       ) : (
         <Select
           mode="multiple"
@@ -181,6 +183,7 @@ function DatabasePicker({ sid }: { sid: string }) {
           }))}
           onChange={(ids) =>
             patch(sid, {
+              sourceMode: 'manual',
               sourceIds: ids,
               tables: Object.fromEntries(
                 Object.entries(draft.tables ?? {}).filter(([key]) => ids.includes(key)),
@@ -189,10 +192,10 @@ function DatabasePicker({ sid }: { sid: string }) {
           }
         />
       )}
-      {(draft.sourceIds ?? []).map((source) => (
+      {manual && (draft.sourceIds ?? []).map((source) => (
         <DatabaseTables key={source} sid={sid} source={source} />
       ))}
-      {!(sources.data?.items ?? []).some((s) => s.configured) && (
+      {sources.isSuccess && !sources.data.items.some((s) => s.configured) && (
         <p className="ds-hint">数据库尚未启用，可先使用上传文件或知识库。</p>
       )}
     </div>
@@ -232,7 +235,7 @@ function DatabaseTables({ sid, source }: { sid: string; source: string }) {
         placeholder="清空表示不读取任何表"
         value={draft.tables?.[source] ?? tables.map((t) => t.qualified_name)}
         options={tables.map((t) => ({ value: t.qualified_name, label: t.qualified_name }))}
-        onChange={(ids) => patch(sid, { tables: { ...draft.tables, [source]: ids } })}
+        onChange={(ids) => patch(sid, { sourceMode: 'manual', tables: { ...draft.tables, [source]: ids } })}
       />
       <p className="ds-hint">{data?.scope_description || '只读查询；清空表选择不会自动恢复。'}</p>
       <Collapse
@@ -314,6 +317,10 @@ export function SourcePicker({
   const draft = useUI((s) => s.drafts[sid] ?? emptyDraft);
   const patch = useUI((s) => s.patch);
   const view = files.find((file) => file.file_id === viewId) ?? null;
+  const mode = draftSourceMode(draft);
+  const manual = mode === 'manual';
+  const [browsing, setBrowsing] = useState(false);
+  const showCatalog = manual || expanded || browsing;
   const visibleFiles = useMemo(
     () =>
       files.filter((f) =>
@@ -344,7 +351,16 @@ export function SourcePicker({
   return (
     <div className={'ds-sources ' + (expanded ? 'ds-sources-expanded' : '')}>
       <div className="ds-section-title">
-        分析数据 <Tag>{draft.fileIds.length} 份已选</Tag>
+        数据来源 <Tag>{manual ? '手动限定' : mode === 'auto' ? '自动选择' : '不用数据'}</Tag>
+      </div>
+      <p className="ds-hint">{manual ? '仅使用为本次提问指定的文件和数据库。' : mode === 'auto'
+        ? '直接提问，助手会从会话文件、知识库和已授权数据库中选择来源。' : '本次提问将跳过数据检索。'}</p>
+      <UploadBox sid={sid} health={health} />
+      {!expanded && !manual && <Button size="small" aria-expanded={browsing}
+        onClick={() => setBrowsing(!browsing)}>{browsing ? '收起可用来源' : '浏览可用来源'}</Button>}
+      {showCatalog && <>
+      <div className="ds-section-title">
+        {manual ? '限定文件' : '可用文件'} <Tag>{manual ? draft.fileIds.length + ' 份已选' : files.length + ' 份'}</Tag>
         <Button
           type="text"
           size="small"
@@ -353,7 +369,6 @@ export function SourcePicker({
           onClick={reload}
         />
       </div>
-      <UploadBox sid={sid} health={health} />
       <Input
         aria-label="搜索数据文件"
         placeholder="搜索文件或目录"
@@ -366,7 +381,7 @@ export function SourcePicker({
       <div className="ds-file-tree">
         {tree.length ? (
           <Tree
-            checkable
+            checkable={manual}
             blockNode
             showIcon
             treeData={tree}
@@ -385,7 +400,7 @@ export function SourcePicker({
                 void message.warning('一次最多选择 10 份文件，请逐项选择。');
                 return;
               }
-              patch(sid, { fileIds: all });
+              patch(sid, { sourceMode: 'manual', fileIds: all });
             }}
             onSelect={(_, info) => {
               const fid = (info.node as FileNode).fileId;
@@ -399,7 +414,12 @@ export function SourcePicker({
       <Button size="small" type="text" onClick={refresh}>
         刷新本机知识库索引
       </Button>
-      <DatabasePicker sid={sid} />
+      <DatabasePicker sid={sid} manual={manual} />
+      </>}
+      {mode !== 'none' && <Button size="small" type="link"
+        onClick={() => patch(sid, { sourceMode: manual ? 'auto' : 'manual', fileIds: [], sourceIds: undefined, tables: undefined })}>
+        {manual ? '恢复自动选择' : '手动限定本次来源'}
+      </Button>}
       <Drawer
         title={view?.name ?? '文件画像'}
         open={!!view}

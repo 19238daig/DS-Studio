@@ -1,0 +1,15 @@
+{
+  "id": "ticket_sla_late_rate",
+  "version": "after-sales-v1",
+  "aliases": ["售后工单超时率", "售后超时率"],
+  "policy_aliases": ["售后制度","制度","售后处理制度"],
+  "dataset": "售后工单示例.csv",
+  "grain": "已关闭的唯一工单",
+  "fields": {"id":"ticket_id","date":"closed_on","value":"handling_hours"},
+  "policies": [
+    {"version":"2025-A","start":"2025-01-01","end":"2025-07-01","threshold":48,
+     "filename":"售后处理制度-2025A.md","clause":"第 3 条　普通售后工单处理时长超过 48 小时计为超时，等于 48 小时计为达标。"},
+    {"version":"2025-B","start":"2025-07-01","end":"2026-01-01","threshold":24,
+     "filename":"售后处理制度-2025B.md","clause":"第 3 条　普通售后工单处理时长超过 24 小时计为超时，等于 24 小时计为达标。"}
+  ]
+}

@@ -24,6 +24,18 @@ from src.validation import catalog_once, validation_count, validation_scope
 REF_KEYS=('query_id','source_id','scope_fingerprint','metadata_artifact_id','result_artifact_id','sql_artifact_id')
 
 
+def check_semantic_mapping(description, plan):
+    tables = {table['qualified_name']: table for table in description['tables']}
+    available = {name + '.' + c['name'] for name, table in tables.items() for c in table['columns']}
+    keys = {'olist.orders': 'PRIMARY KEY (order_id)', 'olist.customers': 'PRIMARY KEY (customer_id)',
+            'olist.order_items': 'PRIMARY KEY (order_id, order_item_id)',
+            'olist.order_payments': 'PRIMARY KEY (order_id, payment_sequential)'}
+    if not set(plan['columns']) <= available or any(
+        keys[table] not in tables.get(table, {}).get('primary_key', []) for table in plan['tables']
+    ):
+        raise StoreError('业务映射字段或关联主键发生变化。请复核数据源后再查询。',409,'semantic_schema_drift')
+
+
 def serial(value):
     if isinstance(value,Decimal):
         return str(value) if value.is_finite() else None
@@ -95,15 +107,43 @@ class DatabaseService:
         if table.startswith('olist.'):
             table=table[6:]
         identifier(table)
-        return self.query(task,source_id,f'SELECT * FROM olist."{table}" LIMIT {limit}',cancel_check=cancel_check,
-                          purpose='preview')
+        from src.semantic_governance import SemanticGovernance
+        if source_id == 'olist' and SemanticGovernance(self.store).state().get('enforced'):
+            raise StoreError('认证模式保持可查看字段目录，原始行预览需使用授权的探索数据源。',403,'semantic_preview_disabled')
+        return self.query_batch(task, source_id, [
+            {'sql': f'SELECT * FROM olist."{table}" LIMIT {limit}', 'purpose': 'preview'}],
+            cancel_check, _preview=True)[0]
 
     def query(self,task,source_id,sql,params=None,cancel_check=None,*,purpose='analysis'):
         return self.query_batch(task,source_id,[{'sql':sql,'params':params or [],'purpose':purpose}],cancel_check)[0]
 
+    def query_semantic(self, task, source_id, query, cancel_check=None):
+        from src.semantic_catalog import require_source
+        from src.semantic_governance import SemanticGovernance
+        from src.semantic_query import compile_query
+        require_source(source_id)
+        bundle = SemanticGovernance(self.store).task_bundle(task, check_actor=True)
+        compiled = compile_query(query, bundle)
+        plan = {key: value for key, value in compiled.items() if key not in {'sql', 'params'}}
+        pinned = task.constraints.get('semantic_release')
+        plan['certified'] = bool(pinned)
+        if pinned:
+            plan['reference_date'] = pinned['reference_date']
+        return self.query_batch(task, source_id, [
+            {'sql': compiled['sql'], 'params': compiled['params'], 'purpose': 'analysis'}],
+            cancel_check, _compiled_semantic=plan)[0]
+
     @traced_method('database_query_batch')
-    def query_batch(self,task,source_id,queries,cancel_check=None):
+    def query_batch(self,task,source_id,queries,cancel_check=None,*,_compiled_semantic=None,_preview=False):
         self._selected(task,source_id)
+        bound = task.constraints.get('bound_sources')
+        if bound:
+            from src.source_selection import verify_bound
+            verify_bound(self.store, task)
+        from src.semantic_governance import SemanticGovernance
+        governance = SemanticGovernance(self.store)
+        if not _preview:
+            governance.require_compiled(task, source_id, _compiled_semantic)
         if not isinstance(queries,list) or not 1<=len(queries)<=20:
             raise StoreError('每批必须包含1至20条只读查询。',422,'invalid_sql_batch')
         cancelled=cancel_check or (lambda:bool(self.store.get_task(task.task_id).get('cancel_requested')))
@@ -120,7 +160,26 @@ class DatabaseService:
                     connection.execute("SELECT pg_catalog.set_config('idle_in_transaction_session_timeout','30000',true)")
                     connection.execute("SELECT pg_catalog.set_config('search_path','pg_catalog, olist',true)")
                     description=describe(connection,source_id)
+                    if bound and bound['database'].get(source_id) != description['scope_fingerprint']:
+                        raise StoreError('数据库授权或结构已发生变化，请重新选择来源。',409,'source_selection_changed')
                     allowed=self._tables(task,source_id,description)
+                    if _compiled_semantic:
+                        if not set(_compiled_semantic['tables']) <= allowed:
+                            raise StoreError('指标需使用本任务未授权的表。',403,'database_table_not_allowed')
+                        check_semantic_mapping(description, _compiled_semantic)
+                        start = _compiled_semantic['query']['start_date']
+                        end = _compiled_semantic['query']['end_date']
+                        if start or end:
+                            first, last = connection.execute(
+                                'SELECT min(order_purchase_timestamp)::date,max(order_purchase_timestamp)::date FROM olist.orders'
+                            ).fetchone()
+                            if not first or (start and start > last.isoformat()) or (end and end <= first.isoformat()):
+                                coverage = f'可用购买日期为 {first} 至 {last}。' if first else '当前来源没有购买日期记录。'
+                                raise StoreError('所选时间超出数据覆盖范围。' + coverage, 422, 'semantic_period_not_covered')
+                            from datetime import timedelta
+                            _compiled_semantic['coverage'] = dict(first=first.isoformat(), last=last.isoformat(),
+                                partial=bool((start and start < first.isoformat())
+                                             or (end and end > (last + timedelta(days=1)).isoformat())))
                     snapshot=connection.execute('SELECT pg_catalog.pg_current_snapshot()::text').fetchone()[0]
                     for query in queries:
                         check()
@@ -133,7 +192,7 @@ class DatabaseService:
                         sql=query.get('sql','')
                         policy=validate_sql(sql,allowed,params_count=len(params))
                         qid=new_id()
-                        directory=self.store.safe_path(f'script_output/{task.session_id}/{task.task_id}/query_results/{qid}')
+                        directory=self.store.task_output_directory(task) / 'query_results' / qid
                         directory.mkdir(parents=True,exist_ok=False)
                         result_path=directory/'result.csv'
                         paths.append(directory)
@@ -188,12 +247,19 @@ class DatabaseService:
                             snapshot_id=snapshot,queried_at=utcnow(),duration_seconds=round(time.perf_counter()-started,3),
                             sql=sql,params=serial(params),tables=policy['tables'],columns=columns,row_count=row_count,
                             preview=preview,scalar_metrics=preview[0] if row_count==1 else {},
-                            purpose=query.get('purpose','analysis'),complete=True,directory=directory))
+                            purpose='preview' if _preview else 'analysis',complete=True,directory=directory))
+                        if _compiled_semantic:
+                            pending[-1]['semantic_plan'] = _compiled_semantic
             check()
             # Publish only after the entire readonly batch has succeeded, then
             # refresh current authorization outside the long query snapshot.
             # Revocation during execution cannot be hidden by a tool scope.
-            published=[self._publish(task,record) for record in pending]
+            with self.store.lock:
+                if bound:
+                    verify_bound(self.store, task)
+                if not _preview:
+                    governance.require_compiled(task, source_id, _compiled_semantic)
+                published=[self._publish(task,record) for record in pending]
             with validation_scope(self.store,task,fresh=True):
                 for result in published:
                     self.authorize_snapshot(task,result['db_ref'])
@@ -212,7 +278,7 @@ class DatabaseService:
                 self.store._save_index('database_queries',queries_index)
             # Only this call's resolved, task-owned directories are removed.
             for directory in paths:
-                expected=self.store.safe_path(f'script_output/{task.session_id}/{task.task_id}/query_results')
+                expected=self.store.safe_path(f'script_output/{task.session_id}/{task.task_id}')
                 if directory.resolve().is_relative_to(expected) and directory.exists():
                     for path in directory.iterdir():
                         if path.is_file():path.unlink()

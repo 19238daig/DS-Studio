@@ -1,0 +1,27 @@
+import { expect, test } from '@playwright/test';
+import { authenticateLocal } from './auth';
+test.beforeEach(async ({page}) => authenticateLocal(page));
+test('engineering evidence is visible on desktop and mobile without console errors', async ({page}, info) => {
+  const errors:string[]=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.goto('/');
+  await page.getByRole('button', { name: '更多工具', exact: true }).click();
+  await page.getByRole('menuitem', { name: '工程中心', exact: true }).click();
+  await expect(page.getByRole('heading',{name:'工程中心',exact:true,level:1})).toBeVisible();
+  await expect(page.getByText('分析 Worker 已就绪')).toBeVisible();
+  await page.getByRole('tab',{name:'质量评测'}).click();
+  await expect(page.getByText(/\d+\/\d+ 通过/)).toBeVisible();
+  await page.screenshot({path:info.outputPath('engineering-benchmark.png'),fullPage:true});
+  await page.getByRole('tab',{name:'指标口径'}).click();
+  await expect(page.getByRole('heading',{name:'业务指标目录'})).toBeVisible();
+  await page.getByRole('tab',{name:'用户与空间'}).click();
+  await expect(page.getByRole('heading',{name:'用户与工作空间'})).toBeVisible();
+  await page.getByRole('tab',{name:'部署与观测'}).click();
+  await expect(page.getByRole('heading',{name:'阶段耗时'})).toBeVisible();
+  await page.screenshot({path:info.outputPath('engineering-observations.png'),fullPage:true});
+  await page.setViewportSize({width:390,height:844});
+  await expect(page.getByRole('heading',{name:'阶段耗时'})).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2)).toBe(true);
+  await page.screenshot({path:info.outputPath('engineering-mobile.png'),fullPage:true});
+  expect(errors).toEqual([]);
+});

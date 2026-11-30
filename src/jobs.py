@@ -41,17 +41,102 @@ def redact_error(exc: Exception, store: Store) -> str:
 
 
 def dispatch_task(task: TaskSpec, store: Store, event: Callable, cancel_check: Callable) -> dict:
+    routing_budget = None
     record = store.get_task(task.task_id)
     kind = record.get('kind', task.intent)
+    if kind == 'business_metric':
+        from src.semantic import run_metric_task
+        return run_metric_task(task, store, event, cancel_check)
+    if kind == 'semantic_query':
+        from src.semantic import run_structured_task
+        return run_structured_task(task, store, event, cancel_check)
+    if kind == 'semantic_lineage':
+        from src.semantic_graph import rebuild_lineage
+        count = rebuild_lineage(store, task.session_id)
+        event('semantic_lineage_ready', '报告血缘索引已重建', count=count)
+        return dict(status='completed', final_response=f'已重建 {count} 个报告任务的血缘索引。')
+    if kind == 'kb_index':
+        from src.knowledge_index import KnowledgeIndex
+        result = KnowledgeIndex(store).refresh(task.session_id, cancel_check)
+        event('kb_index_ready', '知识库检索索引已原子发布', **result)
+        return dict(result, final_response='知识库后台索引已完成。')
+    if kind == 'benchmark':
+        from src.benchmark import run_benchmark
+        return run_benchmark(task, store, event, cancel_check)
     if kind == 'kb_refresh':
         files = store.refresh_kb()
         event('kb_refreshed', f'KB 索引已刷新，共 {len(files)} 个文件')
         dataset_ids = [f['file_id'] for f in files if Path(f['name']).suffix.lower() in KB_TYPES and f.get('profile_status') != 'ready']
         result = profile_files(task, store, dataset_ids, event, cancel_check) if dataset_ids else {}
+        if getattr(store.settings, 'kb_background_indexing', False):
+            from src.knowledge_index import KnowledgeIndex
+            KnowledgeIndex(store).refresh(task.session_id, cancel_check)
         return dict(result, final_response=f'KB 索引已刷新，共 {len(files)} 个文件。', files=files)
     if kind == 'profile':
         return profile_files(task, store, task.file_ids, event, cancel_check)
+    if kind == 'message' and not task.constraints.get('bound_sources'):
+        from src.agentic_memory import plan_message
+        task, memory_reply = plan_message(task, store, event)
+        if memory_reply is not None:
+            return memory_reply
+    if kind == 'message' and task.constraints.get('source_mode'):
+        from src.source_selection import resolve_sources
+        if store.lease is not None:
+            from src.leases import DurableBudget
+            routing_budget = DurableBudget(store, task.task_id)
+        elif store.settings.workflow_v2_enabled:
+            from src.workflows.budget import WorkflowBudget
+            routing_budget = WorkflowBudget(store.settings.workflow_max_model_calls,
+                store.settings.workflow_token_budget, store.settings.max_tool_calls)
+        store.update_task(task.task_id, stage='source_selection', stages=['understanding', 'source_selection', 'analysis'])
+        event('source_resolving', '正在识别本轮数据来源')
+        with _span(store, task.task_id, 'task.source_selection'):
+            task, question = resolve_sources(task, store, event, cancel_check, budget=routing_budget)
+        if question:
+            return dict(status='waiting_user', final_response=question, analysis_ids=[], report_ids=[])
+        if task.constraints.get('file_domain'):
+            from src.file_domains import run_contract
+            return run_contract(task,store,event,cancel_check)
+        if task.constraints.get('semantic_request'):
+            from src.semantic import run_structured_task
+            return run_structured_task(task, store, event, cancel_check)
+        if task.constraints.get('report_revision'):
+            from src.source_report import try_rank_revision
+            revised = try_rank_revision(task, store, event, cancel_check)
+            if revised is not None:
+                return revised
+    if getattr(store.settings, 'workflow_fast_paths', False):
+        from src.semantic import match_metric_question, run_metric_task
+        from src.semantic_governance import SemanticGovernance
+        from datetime import date
+        pinned = task.constraints.get('semantic_release')
+        if pinned and task.database_source_ids == ['olist'] and not task.file_ids and not task.analysis_ids and not task.constraints.get('report_revision'):
+            text = task.request.strip().strip('。？?！!')
+            if text in {'销售额是多少', '按地区看销售额', '按地区统计销售额'}:
+                return dict(status='waiting_user', final_response=(
+                    '请确认“销售额”是已交付商品成交额还是支付额。若按地区查看，请注明客户州或卖家州，'
+                    '以及所需时间范围。当前标准维度支持客户州。'), analysis_ids=[], report_ids=[])
+        matched = match_metric_question(task,
+            SemanticGovernance(store).task_bundle(task, check_actor=True) if pinned else None,
+            date.fromisoformat(pinned['reference_date']) if pinned else (
+                date.fromisoformat(task.constraints['bound_sources']['reference_date'])
+                if task.constraints.get('bound_sources') else None))
+        if matched:
+            task = task.model_copy(update={'constraints': {**task.constraints, 'business_metric': matched}})
+            store.update_task(task.task_id, spec=task.model_dump())
+            with _span(store, task.task_id, 'workflow.catalog_metric'):
+                return run_metric_task(task, store, event, cancel_check)
+        if task.file_ids:
+            from src.semantic_files import run_wine_scalar, wine_scalar_binding
+            binding = wine_scalar_binding(task, store)
+            if binding:
+                store.update_task(task.task_id, stage='analysis', stages=['understanding', 'analysis'])
+                with _span(store, task.task_id, 'semantic.file_metric'):
+                    return run_wine_scalar(task, store, event, cancel_check, binding)
     # KB sources are indexed at API startup and profiled lazily on first use.
+    if task.constraints.get('source_mode') and not store.settings.api_key.get_secret_value():
+        return dict(status='waiting_user', final_response='本轮已完成来源判断，接下来的分析需要可用的模型服务。',
+                    analysis_ids=[], report_ids=[])
     pending = []
     for file_id in task.file_ids:
         item = store.get_file(file_id, task.session_id)
@@ -66,6 +151,8 @@ def dispatch_task(task: TaskSpec, store: Store, event: Callable, cancel_check: C
             module = importlib.import_module('src.agents')
     except ModuleNotFoundError as exc:
         raise RuntimeError('Agent execution is not ready; complete Agent module installation before retrying') from exc
+    if routing_budget is not None:
+        return module.run_task(task, store, event, cancel_check, budget=routing_budget)
     return module.run_task(task, store, event, cancel_check)
 
 
@@ -101,12 +188,28 @@ def profile_files(task: TaskSpec, store: Store, file_ids: list[str], event: Call
             **({'error': '; '.join(errors.values())} if errors else {})}
 
 
-def execute_task(task_id: str, settings: Settings, runner: Callable | None = None) -> None:
+def execute_task(task_id: str, settings: Settings, runner: Callable | None = None, lease=None) -> None:
     """Child entrypoint. Tests may supply an explicit deterministic runner."""
     store = Store(settings)
+    store.lease = lease
+    from src.leases import LeaseLost
     task = TaskSpec.model_validate(store.get_task(task_id)['spec'])
+    from src.platform_db import actor_context, workspace_context
+    workspace_token = actor_token = None
+    if store.platform:
+        record = store.get_task(task_id)
+        wid = record.get('workspace_id', 'default')
+        with store.platform.connection() as conn:
+            row = conn.execute('SELECT id,name,sources FROM ds_platform.workspaces WHERE id=%s', (wid,)).fetchone()
+        if row is None:
+            raise RuntimeError('Task workspace no longer exists')
+        owner = record.get('private_owner')
+        if owner:
+            actor_token = actor_context.set({'id': owner})
+        workspace_token = workspace_context.set(dict(id=row[0],name=row[1],sources=row[2], private_owner=owner))
 
     def cancelled():
+        store._assert_execution()
         current = store.get_task(task_id)
         return current['cancel_requested'] or current['status'] in {'cancelled', 'interrupted'}
 
@@ -123,24 +226,53 @@ def execute_task(task_id: str, settings: Settings, runner: Callable | None = Non
     try:
         if cancelled():
             raise InterruptedError('Task cancellation requested')
-        with _span(store, task_id, 'task.dispatch'):
-            result = (runner or dispatch_task)(task, store, event, cancelled)
-        if not isinstance(result, dict):
-            raise TypeError('Agent runner must return a result dictionary')
-        result_status = result.get('status', 'completed')
-        if result_status in {'failed', 'error'}:
-            raise RuntimeError(str(result.get('error') or result.get('message') or result.get('final_response') or 'Agent reported task failure'))
-        if result_status not in {'completed', 'succeeded', 'waiting_user', 'needs_clarification'}:
-            raise RuntimeError(f'Unsupported Agent result status: {result_status}')
-        waiting = result.get('status') in {'waiting_user', 'needs_clarification'}
-        status = 'waiting_user' if waiting else 'succeeded'
-        response = result.get('final_response', result.get('answer', ''))
-        with store.lock:
-            updated = store.update_task(task_id, status=status, stage=status, result=result, final_response=response, finished_at=utcnow())
-            if updated['status'] in {'succeeded', 'waiting_user'}:
-                if response and store.get_task(task_id).get('kind', 'message') == 'message':
-                    store.append_message(task.session_id, 'assistant', response, task_id=task_id)
-                store.add_event(task_id, updated['status'], '需要补充信息' if waiting else '任务已完成')
+        # Root span: one task = one trace when OTel export is configured.
+        with _span(store, task_id, 'task.execute'):
+            with _span(store, task_id, 'task.dispatch'):
+                result = (runner or dispatch_task)(task, store, event, cancelled)
+            if not isinstance(result, dict):
+                raise TypeError('Agent runner must return a result dictionary')
+            result_status = result.get('status', 'completed')
+            if result_status in {'failed', 'error'}:
+                raise RuntimeError(str(result.get('error') or result.get('message') or result.get('final_response') or 'Agent reported task failure'))
+            if result_status not in {'completed', 'succeeded', 'waiting_user', 'needs_clarification'}:
+                raise RuntimeError(f'Unsupported Agent result status: {result_status}')
+            waiting = result.get('status') in {'waiting_user', 'needs_clarification'}
+            status = 'waiting_user' if waiting else 'succeeded'
+            response = result.get('final_response', result.get('answer', ''))
+            memory_format = result.pop('_memory_format', None)
+            with store.lock:
+                task = TaskSpec.model_validate(store.get_task(task_id)['spec'])
+                if task.constraints.get('bound_sources'):
+                    from src.source_selection import verify_bound
+                    verify_bound(store, task, files=bool(task.file_ids))
+                if task.constraints.get('semantic_release'):
+                    from src.semantic_governance import SemanticGovernance
+                    SemanticGovernance(store).task_bundle(task, check_actor=True)
+                if memory_format and not cancelled():
+                    from src.agentic_memory import MemoryPolicy, remember_format
+                    remember_format(MemoryPolicy(store, task), memory_format, store.get_task(task_id).get('message_id'))
+                updated = store.update_task(task_id, status=status, stage=status, result=result, final_response=response, finished_at=utcnow())
+                if updated['status'] in {'succeeded', 'waiting_user'}:
+                    if response and store.get_task(task_id).get('kind', 'message') in {'message', 'semantic_query'}:
+                        store.append_message(task.session_id, 'assistant', response, task_id=task_id)
+                    store.add_event(task_id, updated['status'], '需要补充信息' if waiting else '任务已完成')
+            if updated.get('kind') == 'message' and result.get('execution_mode') != 'agentic_memory':
+                try:
+                    from src.agentic_memory import MemoryPolicy
+                    MemoryPolicy(store, task).observe(task, updated)
+                except Exception as error:
+                    import logging
+                    logging.getLogger(__name__).warning('Memory observation unavailable: %s', type(error).__name__)
+            if result.get('report_ids'):
+                from src.semantic_graph import project_delivery
+                try:
+                    project_delivery(store, updated)
+                except (StoreError, OSError, LeaseLost):
+                    # Rebuild from the canonical delivered task if projection was interrupted.
+                    pass
+    except LeaseLost:
+        pass  # Another owner controls the task; no late canonical writes.
     except InterruptedError:
         store.update_task(task_id, status='cancelled', stage='cancelled', finished_at=utcnow())
         store.finalize_profile_task(task_id, 'cancelled', 'Profile task was cancelled')
@@ -158,12 +290,18 @@ def execute_task(task_id: str, settings: Settings, runner: Callable | None = Non
     finally:
         from src.task_stream import best_effort_finish
         best_effort_finish(store, task_id)
+        from src.tracing import flush
+        flush()
+        if workspace_token is not None:
+            workspace_context.reset(workspace_token)
+        if actor_token is not None:
+            actor_context.reset(actor_token)
 
 
 def warm_executor_loop(settings: Settings, runner: Callable | None = None) -> None:
     """Resident executor body for WARM_EXECUTOR=true.
 
-    Imports the agent stack once, then serves claimed tasks handed over via
+    Loads the agent stack on first use, then serves claimed tasks handed over via
     the handoff file addressed to this executor's id. execute_task persists a
     terminal state for every path before returning, so the coordinator keys
     completion on the task record and this process stays alive for the next
@@ -172,9 +310,9 @@ def warm_executor_loop(settings: Settings, runner: Callable | None = None) -> No
     """
     store = Store(settings)
     executor_id = new_id()
-    # Importing src.agents here (once) is the whole point of warm mode; it
-    # delays registration by a few seconds, which the coordinator tolerates.
-    importlib.import_module('src.agents')
+    # dispatch_task imports agents only on the expert path. A resident keeps
+    # that module across requests. Quick queries can run immediately on a
+    # newly started or periodically recycled executor.
     create_time = 0.0
     try:
         import psutil
@@ -209,10 +347,13 @@ def warm_executor_loop(settings: Settings, runner: Callable | None = None) -> No
         time.sleep(0.15)
 
 
-def stop_task_containers(task_id: str) -> None:
+def stop_task_containers(task_id: str, fencing_token=None) -> None:
     """Only containers carrying this exact task label may be terminated."""
     try:
-        result = subprocess.run(['docker', 'ps', '-aq', '--filter', f'label=ds.task_id={task_id}'],
+        filters = ['--filter', f'label=ds.task_id={task_id}']
+        if fencing_token is not None:
+            filters += ['--filter', f'label=ds.fencing_token={int(fencing_token)}']
+        result = subprocess.run(['docker', 'ps', '-aq', *filters],
                                 capture_output=True, text=True, timeout=10, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
         ids = [x for x in result.stdout.split() if all(c in '0123456789abcdef' for c in x) and len(x) >= 12]
         if ids:
@@ -225,6 +366,8 @@ def stop_task_containers(task_id: str) -> None:
 class Worker:
     def __init__(self, store: Store | None = None):
         self.store = store or Store()
+        if getattr(self.store.settings, 'worker_mode', 'single') == 'leased':
+            raise StoreError('Use LeasedWorker for leased coordination', 422)
         self.owner = new_id()
         self.lock = FileLock(str(self.store.root / 'state/worker.lock'), timeout=0)
         self.stopping = False
@@ -240,6 +383,7 @@ class Worker:
                                                       updated_at=utcnow(), task_id=tasks[0] if tasks else None,
                                                       task_ids=tasks, capacity=self._capacity(),
                                                       warm_executor=self.warm,
+                                                      implementation_sha256=self.executor.get('implementation_sha256') if self.executor else None,
                                                       executor_id=self.executor['executor_id'] if self.executor else None))
         self._last_heartbeat = time.monotonic()
 
@@ -327,10 +471,13 @@ class Worker:
     def _warm_settings_fingerprint(self) -> str:
         import hashlib
         s = self.store.settings
-        payload = json.dumps({f: str(getattr(s, f, '')) for f in (
-            'api_key', 'base_url', 'workspace', 'main_model', 'analyst_model', 'report_model',
-            'docker_image', 'task_timeout_seconds', 'max_tool_calls')}, sort_keys=True)
-        return hashlib.md5(payload.encode()).hexdigest()
+        payload = s.model_dump(mode='python')
+        # Hash actual secrets in memory; the digest alone is persisted.
+        payload = {key: value.get_secret_value() if hasattr(value, 'get_secret_value') else value
+                   for key, value in payload.items()}
+        from src.build_info import source_fingerprint
+        payload['implementation_sha256']=source_fingerprint()
+        return hashlib.sha256(json.dumps(payload, sort_keys=True, default=str).encode()).hexdigest()
 
     def _stop_executor(self) -> None:
         executor = self.executor
@@ -351,7 +498,7 @@ class Worker:
         if self.executor is not None:
             process = self.executor['process']
             stale = (not process.is_alive()
-                     or self.executor['fingerprint'] != self._warm_settings_fingerprint()
+                     or (not self._active and self.executor['fingerprint'] != self._warm_settings_fingerprint())
                      or (self.executor['completed'] >= WARM_RESPAWN_AFTER_TASKS and not self._active))
             if stale:
                 self._stop_executor()
@@ -371,7 +518,8 @@ class Worker:
             registration = self.store.read_json(WARM_EXECUTOR_FILE) or {}
             if registration.get('pid') == process.pid and process.is_alive():
                 self.executor = {'executor_id': registration['executor_id'], 'pid': process.pid,
-                                 'process': process, 'fingerprint': fingerprint, 'completed': 0}
+                                 'process': process, 'fingerprint': fingerprint, 'completed': 0,
+                                 'implementation_sha256': __import__('src.build_info',fromlist=['source_fingerprint']).source_fingerprint()}
                 return True
             if not process.is_alive():
                 return False
@@ -498,7 +646,7 @@ class Worker:
                     pass
             self.store.safe_path(WARM_EXECUTOR_FILE).unlink(missing_ok=True)
             self.store.safe_path(WARM_HANDOFF).unlink(missing_ok=True)
-        for task in self.store.list_tasks():
+        for task in self.store.list_tasks(unfinished=True):
             if task['status'] == 'running':
                 child_pid = task.get('child_pid')
                 if child_pid:
@@ -523,7 +671,7 @@ class Worker:
 
     def claim(self) -> dict | None:
         with self.store.lock:
-            tasks = self.store.list_tasks()
+            tasks = self.store.list_tasks(unfinished=True)
             for task in tasks:
                 if task['status'] != 'queued' or task['cancel_requested']:
                     continue
@@ -618,7 +766,12 @@ class Worker:
 
 def main():
     multiprocessing.freeze_support()
-    Worker().run_forever()
+    store = Store()
+    if getattr(store.settings, 'worker_mode', 'single') == 'leased':
+        from src.leased_worker import LeasedWorker
+        LeasedWorker(store).run_forever()
+    else:
+        Worker(store).run_forever()
 
 
 if __name__ == '__main__':

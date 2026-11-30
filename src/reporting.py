@@ -186,6 +186,7 @@ class ReportService:
         component_state = validate_state(self.store, task, current,
             manifest.get('component_state') or initial_state(self.store, current, presentation['layout'], overrides), overrides)
         by_chart = {item['chart_id']: item for item in overrides}
+        from src.report_edits import registered_chart_spec
         charts = []
         for slot in component_state['charts']:
             cid, current_id = slot['component_id'], slot['artifact_id']
@@ -201,7 +202,7 @@ class ReportService:
                 chart_title = parse_svg(chart_path.read_bytes()).get('data-chart-title') or chart_title
             charts.append(dict(chart_id=cid, current_artifact_id=current_id, title=chart_title,
                 name=chart_artifact.name, analysis_id=analysis.analysis_id,
-                edit_spec=override['spec'] if override else None,
+                edit_spec=override['spec'] if override else registered_chart_spec(self.store,cid,current),
                 table_ids=analysis.table_ids, visible=slot['visible']))
         return dict(report_id=report_id, task_id=artifact.task_id, version=manifest['report_version'], hash=artifact.hash,
                     analysis_ids=ids, formats=manifest['formats'], presentation=presentation,
@@ -341,6 +342,12 @@ class ReportService:
         residue = TOKEN.sub('', value)
         if '{{metric:' in residue:
             raise NeedAnalysis('指标占位符格式错误，请使用 {{metric:analysis_id:metric_key}}。', 'invalid_placeholder')
+        # Top N is a display selection only when a registered chart (or a
+        # validated chart edit) proves that count. Never trust standalone N,
+        # percentages or amounts merely because the same number occurs here.
+        allowed_counts=getattr(self,'_top_display_counts',set())
+        residue=re.sub(r'(?<![A-Za-z])Top\s*(\d+)(?!\d)',
+            lambda match:'排名展示' if int(match[1]) in allowed_counts else match[0],residue,flags=re.I)
         offenders = unbound_numbers(residue, identifier_tokens(analyses.values()))
         if offenders:
             raise NeedAnalysis('报告文字包含未绑定数值：' + '、'.join(offenders[:6]) +
@@ -575,8 +582,15 @@ class ReportService:
                     svg=markup, raw=raw, svg_artifact_id=svg_artifact.artifact_id if svg_artifact else None,
                     preview_artifact_id=png_artifact.artifact_id if png_artifact else None)
 
-    def _context(self, task, analyses, title, narrative, version, component_state=None):
+    def _context(self, task, analyses, title, narrative, version, component_state=None, display_counts=()):
         indexed = {a.analysis_id: a for a in analyses}
+        from src.report_edits import registered_chart_spec
+        self._top_display_counts=set(display_counts)
+        for analysis in analyses:
+            for chart_id in analysis.chart_ids:
+                spec=registered_chart_spec(self.store,chart_id,analyses)
+                if spec:
+                    self._top_display_counts.add(spec['top_n'])
         if narrative is not None and not isinstance(narrative, dict):
             raise StoreError('Narrative must be a structured object', 422, 'invalid_narrative')
         narrative = narrative or {}
@@ -658,11 +672,22 @@ class ReportService:
         limitations = list(dict.fromkeys([self._clean(x) for a in analyses for x in a.limitations] +
             [self._prose(x, indexed) for x in extra_limits]))
         # Findings are tool-generated source facts, not model-authored prose.
-        findings = list(dict.fromkeys(self._clean(x) for a in analyses if not any(ref.get('source_type') == 'material' for ref in a.kb_refs) for x in a.findings))
+        findings = list(dict.fromkeys(self._prose(x, indexed) if '{{metric:' in x else self._clean(x)
+            for a in analyses if not any(ref.get('source_type') == 'material' for ref in a.kb_refs) for x in a.findings
+            if not any(re.fullmatch(re.escape(key)+r'\s*(?:为|=|:)\s*'+re.escape(exact(value))+r'[。.]?', x)
+                       for key,value in a.metrics.items())))
         summary = self._prose(narrative['summary'], indexed) if 'summary' in narrative else ''
         if not summary.strip() or summary.strip() == '本报告基于已验证分析结果整理，指标与来源可逐项追溯。':
             summary = self._default_summary(analyses, task.request)
-        return dict(title=self._prose(title, indexed), version=version,
+        # A user-specified document identifier (e.g. 经营分析0) may contain a
+        # version suffix. It is not a measured amount; other numeric claims
+        # continue through the normal metric-binding validation.
+        title_residue = title
+        literal = re.search(r'标题(?:为|是|设为)\s*[“「\"]([^”」\"]{1,200})[”」\"]', task.request)
+        if literal and title == literal[1]:
+            title_residue = re.sub(r'(?i)(分析|报告|简报|版本|report|v)[ _-]*\d+$', r'\1', title)
+        self._prose(title_residue, indexed)
+        return dict(title=self._clean(title) if title_residue != title else self._prose(title, indexed), version=version,
             generated_at=datetime.now(ZoneInfo('Asia/Shanghai')).isoformat(timespec='seconds'), timezone='Asia/Shanghai',
             summary=summary,
             metrics=metrics, sections=sections, tables=list(tables.values()), charts=list(charts.values()),
@@ -961,6 +986,9 @@ class ReportService:
         if layout is not None and not isinstance(layout, dict):
             raise StoreError('Invalid report layout options', 422, 'invalid_layout')
         base = self.read_report(task, base_report_id) if base_report_id else None
+        literal_title = re.search(r'标题(?:为|是|设为)\s*[“「\"]([^”」\"]{1,200})[”」\"]', task.request)
+        if literal_title and not base:
+            title = literal_title[1]
         if text_replacements is not None and (not base or not isinstance(text_replacements, list) or len(text_replacements) > 300):
             raise StoreError('翻译替换需要已有报告，最多允许300条。', 422, 'invalid_text_replacement')
         from src.report_revision import (initial_state, validate_state, apply_components,
@@ -1002,6 +1030,8 @@ class ReportService:
         except (ValidationError, TypeError) as exc:
             raise StoreError('Invalid report layout options', 422, 'invalid_layout') from exc
         chosen = list(dict.fromkeys(formats if formats is not None else (task.expected_outputs or (base['formats'] if base else ['html', 'xlsx']))))
+        if re.search(r'(?<!不要)(?<!不必)(?<!无需)保留(?:可追溯|完整|全部)?来源', task.request):
+            presentation_layout['include_sources'] = True
         if not chosen or any(x not in {'html', 'xlsx'} for x in chosen):
             raise StoreError('Choose html and/or xlsx report formats', 422, 'invalid_format')
         if not analysis_ids:
@@ -1013,7 +1043,8 @@ class ReportService:
             for analysis in analyses:
                 if analysis.analysis_id in added_ids:
                     origin = self.store.get_task(analysis.task_id)
-                    if origin['status'] != 'succeeded' and analysis.task_id != task.task_id:
+                    if (origin['status'] != 'succeeded' and analysis.task_id != task.task_id
+                            and not self.store.recovered_analysis_allowed(task, analysis)):
                         raise StoreError('Supplemental analysis was not successfully delivered', 422, 'analysis_not_authorized')
         component_state = clone(base['component_state']) if base else None
         component_changes = []
@@ -1035,7 +1066,8 @@ class ReportService:
         self.include_result_tables = presentation_layout['include_tables']
         version = datetime.now(ZoneInfo('Asia/Shanghai')).strftime('%Y%m%dT%H%M%S') + '_' + new_id()
         try:
-            context = self._context(task, analyses, title or '数据分析报告', narrative, version, component_state)
+            context = self._context(task, analyses, title or '数据分析报告', narrative, version, component_state,
+                display_counts=[edit.top_n for edit in chart_edits if edit.top_n is not None])
         except NeedAnalysis as exc:
             return ReportResult(status='need_analysis', analysis_ids=[a.analysis_id for a in analyses],
                                 validation_summary={'reason_code': exc.reason_code}, supplement_request=str(exc))
@@ -1203,15 +1235,15 @@ class ReportService:
                 for key in ('title', 'summary', 'sections', 'layout', 'limitations', 'findings', 'quality', 'limitations_fallback')):
             raise StoreError('修改未改变报告内容，未生成重复文件；请使用对应的章节显示开关或提供具体修改。', 422, 'report_unchanged')
         # Snapshot all references; revalidate after rendering and before publish.
-        staging = self.store.safe_path(f'script_output/{task.session_id}/{task.task_id}/.report_staging_{version}')
-        final = self.store.safe_path(f'report/{task.session_id}/{task.task_id}/{version}')
+        staging = self.store.task_output_directory(task) / f'.report_staging_{version}'
+        final = self.store.task_output_directory(task, 'report') / version
         registered = []
         derived_ids, derived_dirs, chart_edit_proofs = [], [], []
         staging.mkdir(parents=True)
         try:
             from src.report_edits import render_chart, validate_override
             for cid, aid, spec in plans:
-                directory = self.store.safe_path(f'script_output/{task.session_id}/{task.task_id}/report_edit_{new_id()}')
+                directory = self.store.task_output_directory(task) / f'report_edit_{new_id()}'
                 derived_dirs.append(directory)
                 previous = chart_overrides.get(cid)
                 override = render_chart(self.store, task, cid, aid, spec, directory)
@@ -1290,6 +1322,10 @@ class ReportService:
             final.parent.mkdir(parents=True, exist_ok=True)
             staging.rename(final)
             with self.store.lock:
+                from src.semantic_graph import verify_reusable_plans
+                for analysis in analyses:
+                    if analysis.db_refs:
+                        verify_reusable_plans(self.store, analysis)
                 try:
                     for fmt in chosen:
                         registered.append(self.store.register_artifact(final / f'report.{fmt}', task.task_id, task.session_id,

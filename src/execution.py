@@ -196,7 +196,7 @@ class DockerExecutor:
         if self.store.get_task(task.task_id).get('cancel_requested'):
             raise InterruptedError('Task cancellation requested')
         execution_id = new_id()
-        base = self.store.safe_path(f'script_output/{task.session_id}/{task.task_id}')
+        base = self.store.task_output_directory(task)
         scripts, output, logs = base / 'scripts' / execution_id, base / 'runs' / execution_id, base / 'logs' / execution_id
         for directory in (scripts, output, logs):
             directory.mkdir(parents=True, exist_ok=False)
@@ -212,14 +212,29 @@ class DockerExecutor:
             '--user', '65534:65534', '--pids-limit', '64', '--memory', self.store.settings.sandbox_memory,
             '--cpus', self.store.settings.sandbox_cpus, '--ulimit', 'nofile=128:128',
             '--tmpfs', '/tmp:rw,noexec,nosuid,size=64m', '--workdir', '/output']
+        if self.store.lease is not None:
+            command.extend(['--label', f'ds.fencing_token={self.store.lease.token}'])
         for record in manifest:
             path = (self.store.resolve_artifact(record['result_artifact_id']) if record.get('source_type') == 'database'
                     else self.store.resolve_file(record['file_id'], task.session_id))
             if ',' in str(path):
                 raise StoreError('Docker mount source cannot contain commas', 422)
             command.extend(['--mount', f'type=bind,src={path},dst={record["path"]},readonly'])
-        command.extend(['--mount', f'type=bind,src={scripts},dst=/script,readonly',
-            '--mount', f'type=bind,src={output},dst=/output', self.store.settings.docker_image, '-I', '-B', '/script/sandbox_chart_runner.py'])
+        staged = None
+        observed_output = output
+        if getattr(self.store.settings, 'sandbox_shared_volume', ''):
+            from src.sandbox_volume import prepare
+            # Remove the per-file bind mounts composed above; source paths
+            # belong to the Worker container, not to the Docker daemon host.
+            first_mount = command.index('--mount') if '--mount' in command else len(command)
+            command = command[:first_mount]
+            staged, mounts = prepare(self.store, task, manifest, scripts, execution_id)
+            command.extend(mounts)
+            observed_output = staged / 'output'
+        else:
+            command.extend(['--mount', f'type=bind,src={scripts},dst=/script,readonly',
+                            '--mount', f'type=bind,src={output},dst=/output'])
+        command.extend([self.store.settings.docker_image, '-I', '-B', '/script/sandbox_chart_runner.py'])
         stdout_path, stderr_path = logs / 'stdout.txt', logs / 'stderr.txt'
         process = None
         reason = None
@@ -238,7 +253,7 @@ class DockerExecutor:
                     if stdout_path.stat().st_size + stderr_path.stat().st_size > MAX_LOG:
                         reason = 'Execution log size limit exceeded'
                         break
-                    if sum(p.stat().st_size for p in output.rglob('*') if not unsafe_link(p) and p.is_file()) > MAX_OUTPUT:
+                    if sum(p.stat().st_size for p in observed_output.rglob('*') if not unsafe_link(p) and p.is_file()) > MAX_OUTPUT:
                         reason = 'Execution output size limit exceeded'
                         break
                     time.sleep(.1)
@@ -254,6 +269,17 @@ class DockerExecutor:
             raise StoreError(f'Docker execution unavailable: {exc}', 503, 'docker_unavailable') from exc
         finally:
             self._stop(name)
+            if staged:
+                try:
+                    staged_files = list(observed_output.rglob('*'))
+                    if any(unsafe_link(p) for p in staged_files):
+                        reason = 'Sandbox output contains a forbidden link'
+                    elif sum(p.stat().st_size for p in staged_files if p.is_file()) > MAX_OUTPUT:
+                        reason = 'Execution output size limit exceeded'
+                    else:
+                        shutil.copytree(observed_output, output, dirs_exist_ok=True, symlinks=True)
+                finally:
+                    shutil.rmtree(staged)
             for path in (stdout_path, stderr_path):
                 if path.exists():
                     self.store.register_artifact(path, task.task_id, task.session_id, 'log', source_ids)

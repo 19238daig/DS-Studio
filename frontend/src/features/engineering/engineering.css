@@ -1,0 +1,111 @@
+.ds-engineering {
+  padding: 24px 28px;
+  min-width: 0;
+  height: 100%;
+  overflow: auto;
+}
+.ds-engineering header {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+.ds-engineering h2 {
+  margin: 0 0 8px;
+  font-size: 22px;
+}
+.ds-engineering p {
+  color: var(--ds-muted);
+  line-height: 1.65;
+}
+.ds-engineering .ant-alert {
+  margin-bottom: 20px;
+}
+.ds-engineering .ant-descriptions {
+  margin: 20px 0;
+}
+.ds-engineering .ant-table-wrapper {
+  margin-top: 18px;
+}
+.ds-engineering .engineering-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+  margin: 18px 0;
+}
+.ds-engineering .engineering-result {
+  font-variant-numeric: tabular-nums;
+}
+.ds-account-form {
+  max-width: 440px;
+}
+.ds-login {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  background: var(--ds-bg);
+  padding: 24px;
+}
+.ds-login > div {
+  width: min(420px, 100%);
+  padding: clamp(22px, 5vw, 38px);
+  border: 1px solid var(--ds-border);
+  border-top: 3px solid var(--ds-brand);
+  border-radius: 14px;
+  background: var(--ds-surface);
+  box-shadow: var(--ds-shadow-sheet);
+}
+.ds-login-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-bottom: 22px;
+  margin-bottom: 22px;
+  border-bottom: 1px solid var(--ds-border);
+}
+.ds-login-header h1 {
+  font-size: 28px;
+  font-weight: 750;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  margin: 0 0 4px;
+}
+.ds-login-header p {
+  margin: 0;
+}
+.ds-login > div > p {
+  margin: 20px 0 0;
+}
+.ds-login p {
+  color: var(--ds-muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  line-height: 1.7;
+}
+.ds-login .ant-alert {
+  margin-bottom: 16px;
+}
+.ds-account-control {
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--ds-border);
+}
+.ds-account-control label {
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--ds-muted);
+}
+.ds-account-control .ant-space {
+  margin-top: 4px;
+}
+@media (max-width: 640px) {
+  .ds-engineering {
+    padding: 16px;
+  }
+  .ds-engineering header {
+    flex-wrap: wrap;
+  }
+}

@@ -1,0 +1,175 @@
+{
+  "version": "policy-versions",
+  "documents": {
+    "ordinary_A": "售后服务制度。2025年上半年有效。第3条规定，普通售后的处理时长为48小时。",
+    "ordinary_B": "售后服务制度。2025年下半年有效。第3条规定，普通售后的处理时长为24小时。",
+    "return_A": "售后服务制度。2025年上半年有效。第3条规定，退货申请的签收后申请期限为14天。",
+    "return_B": "售后服务制度。2025年下半年有效。第3条规定，退货申请的签收后申请期限为7天。",
+    "repair_A": "售后服务制度。2025年上半年有效。第3条规定，维修工单的首次响应时长为12小时。",
+    "repair_B": "售后服务制度。2025年下半年有效。第3条规定，维修工单的首次响应时长为8小时。",
+    "refund_A": "售后服务制度。2025年上半年有效。第3条规定，退款复核的复核处理期限为5天。",
+    "refund_B": "售后服务制度。2025年下半年有效。第3条规定，退款复核的复核处理期限为3天。"
+  },
+  "cases": [
+    {
+      "id": "ordinary_A0",
+      "family": "ordinary",
+      "split": "development",
+      "query": "2025年上半年的普通售后处理时长是多少？",
+      "k": 3,
+      "qrels": {
+        "8a0d11037ce3c6884dea31759290a581": 4
+      }
+    },
+    {
+      "id": "ordinary_A1",
+      "family": "ordinary",
+      "split": "development",
+      "query": "核对普通售后是否超期，使用2025年上半年哪条制度？",
+      "k": 3,
+      "qrels": {
+        "8a0d11037ce3c6884dea31759290a581": 4
+      }
+    },
+    {
+      "id": "ordinary_B0",
+      "family": "ordinary",
+      "split": "development",
+      "query": "2025年下半年的普通售后处理时长是多少？",
+      "k": 3,
+      "qrels": {
+        "26f82efd03712b6332e333289b0911f3": 4
+      }
+    },
+    {
+      "id": "ordinary_B1",
+      "family": "ordinary",
+      "split": "development",
+      "query": "核对普通售后是否超期，使用2025年下半年哪条制度？",
+      "k": 3,
+      "qrels": {
+        "26f82efd03712b6332e333289b0911f3": 4
+      }
+    },
+    {
+      "id": "return_A0",
+      "family": "return",
+      "split": "development",
+      "query": "2025年上半年的退货申请签收后申请期限是多少？",
+      "k": 3,
+      "qrels": {
+        "e0e9fd18e4ecbaaa77feea2297876647": 4
+      }
+    },
+    {
+      "id": "return_A1",
+      "family": "return",
+      "split": "development",
+      "query": "核对退货申请是否超期，使用2025年上半年哪条制度？",
+      "k": 3,
+      "qrels": {
+        "e0e9fd18e4ecbaaa77feea2297876647": 4
+      }
+    },
+    {
+      "id": "return_B0",
+      "family": "return",
+      "split": "development",
+      "query": "2025年下半年的退货申请签收后申请期限是多少？",
+      "k": 3,
+      "qrels": {
+        "ff9d0ee9eb3c088be4eed060a1fc670b": 4
+      }
+    },
+    {
+      "id": "return_B1",
+      "family": "return",
+      "split": "development",
+      "query": "核对退货申请是否超期，使用2025年下半年哪条制度？",
+      "k": 3,
+      "qrels": {
+        "ff9d0ee9eb3c088be4eed060a1fc670b": 4
+      }
+    },
+    {
+      "id": "repair_A0",
+      "family": "repair",
+      "split": "heldout",
+      "query": "2025年上半年的维修工单首次响应时长是多少？",
+      "k": 3,
+      "qrels": {
+        "1c047ba5e6c58876dd173ad53693ce01": 4
+      }
+    },
+    {
+      "id": "repair_A1",
+      "family": "repair",
+      "split": "heldout",
+      "query": "核对维修工单是否超期，使用2025年上半年哪条制度？",
+      "k": 3,
+      "qrels": {
+        "1c047ba5e6c58876dd173ad53693ce01": 4
+      }
+    },
+    {
+      "id": "repair_B0",
+      "family": "repair",
+      "split": "heldout",
+      "query": "2025年下半年的维修工单首次响应时长是多少？",
+      "k": 3,
+      "qrels": {
+        "0aeb41980b9ab1f449c4bb860cc97fbc": 4
+      }
+    },
+    {
+      "id": "repair_B1",
+      "family": "repair",
+      "split": "heldout",
+      "query": "核对维修工单是否超期，使用2025年下半年哪条制度？",
+      "k": 3,
+      "qrels": {
+        "0aeb41980b9ab1f449c4bb860cc97fbc": 4
+      }
+    },
+    {
+      "id": "refund_A0",
+      "family": "refund",
+      "split": "heldout",
+      "query": "2025年上半年的退款复核复核处理期限是多少？",
+      "k": 3,
+      "qrels": {
+        "a0de609d1073a151850137ef1033cafe": 4
+      }
+    },
+    {
+      "id": "refund_A1",
+      "family": "refund",
+      "split": "heldout",
+      "query": "核对退款复核是否超期，使用2025年上半年哪条制度？",
+      "k": 3,
+      "qrels": {
+        "a0de609d1073a151850137ef1033cafe": 4
+      }
+    },
+    {
+      "id": "refund_B0",
+      "family": "refund",
+      "split": "heldout",
+      "query": "2025年下半年的退款复核复核处理期限是多少？",
+      "k": 3,
+      "qrels": {
+        "634c6aa985d89804485dfee5b5cfcd7e": 4
+      }
+    },
+    {
+      "id": "refund_B1",
+      "family": "refund",
+      "split": "heldout",
+      "query": "核对退款复核是否超期，使用2025年下半年哪条制度？",
+      "k": 3,
+      "qrels": {
+        "634c6aa985d89804485dfee5b5cfcd7e": 4
+      }
+    }
+  ]
+}

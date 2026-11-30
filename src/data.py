@@ -506,7 +506,7 @@ class DataService:
         if sort_by:
             self._columns(frame, sort_by)
             frame = frame.sort_values(sort_by, ascending=ascending)
-        directory = self.store.safe_path(f'script_output/{task.session_id}/{task.task_id}/tables')
+        directory = self.store.task_output_directory(task) / 'tables'
         directory.mkdir(parents=True, exist_ok=True)
         path = directory / f'{operation}_{new_id()}.csv'
         frame.to_csv(path, index=False, encoding='utf-8-sig')
@@ -559,7 +559,7 @@ class DataService:
             from src.chart_export import apply_report_theme, export_figure
             apply_report_theme(fig)
             fig.tight_layout()
-            path = self.store.safe_path(f'script_output/{task.session_id}/{task.task_id}/charts/{new_id()}.png')
+            path = self.store.task_output_directory(task) / 'charts' / f'{new_id()}.png'
             path.parent.mkdir(parents=True, exist_ok=True)
             fig.savefig(path, dpi=140)
             from matplotlib.figure import Figure

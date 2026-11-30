@@ -60,21 +60,22 @@ def _ollama_embed(ollama_url: str, model: str, text: str) -> list[float]:
     return [v / norm for v in vector]
 
 
-_OLLAMA_PROBE_CACHE: tuple[float, bool] | None = None
+_OLLAMA_PROBE_CACHE: dict[str, tuple[float, bool]] = {}
 
 
 def _ollama_reachable(ollama_url: str) -> bool:
     global _OLLAMA_PROBE_CACHE
     now = time.monotonic()
-    if _OLLAMA_PROBE_CACHE and now - _OLLAMA_PROBE_CACHE[0] < 30:
-        return _OLLAMA_PROBE_CACHE[1]
+    cached = _OLLAMA_PROBE_CACHE.get(ollama_url)
+    if cached and now - cached[0] < 30:
+        return cached[1]
     try:
         req = urlrequest.Request(ollama_url.rstrip('/') + '/api/version')
         with urlrequest.urlopen(req, timeout=1.5):
             reachable = True
     except Exception:
         reachable = False
-    _OLLAMA_PROBE_CACHE = (now, reachable)
+    _OLLAMA_PROBE_CACHE[ollama_url] = (now, reachable)
     return reachable
 
 
@@ -114,7 +115,17 @@ class VectorIndex:
             'doc_id TEXT PRIMARY KEY, namespace TEXT NOT NULL, text TEXT NOT NULL, ref TEXT)')
         self.conn.execute(
             'CREATE TABLE IF NOT EXISTS index_meta (key TEXT PRIMARY KEY, value TEXT)')
+        self.conn.execute('CREATE TABLE IF NOT EXISTS embedding_cache '
+                          '(tag TEXT, hash TEXT, vector BLOB NOT NULL, PRIMARY KEY(tag, hash))')
         self.conn.commit()
+        schema = self.conn.execute("SELECT value FROM index_meta WHERE key='schema'").fetchone()
+        if schema != ('2',):
+            # Derived cache only: original KB and role memory stay untouched.
+            self.conn.execute('DROP TABLE IF EXISTS vec_items')
+            self.conn.execute('DELETE FROM documents')
+            self.conn.execute("DELETE FROM index_meta WHERE key='embedder'")
+            self.conn.execute("INSERT OR REPLACE INTO index_meta VALUES ('schema','2')")
+            self.conn.commit()
         stored_tag = self.conn.execute(
             "SELECT value FROM index_meta WHERE key = 'embedder'").fetchone()
         if not existed or (stored_tag and stored_tag[0] != self.tag):
@@ -136,7 +147,11 @@ class VectorIndex:
             self.conn.commit()
 
     def upsert(self, namespace: str, doc_id: str, text: str, ref: str = '') -> None:
-        vector = pack_vector(self.embed_fn(text))
+        doc_id = self._key(namespace, doc_id)
+        if self.conn.execute('SELECT 1 FROM documents WHERE doc_id=? AND text=? AND ref=?',
+                             (doc_id, text, ref)).fetchone():
+            return
+        vector = self._embedding(text)
         with self.conn:
             self.conn.execute('DELETE FROM documents WHERE doc_id = ?', (doc_id,))
             self.conn.execute('DELETE FROM vec_items WHERE doc_id = ?', (doc_id,))
@@ -146,13 +161,34 @@ class VectorIndex:
                               (doc_id, namespace, vector))
 
     def remove(self, namespace: str, doc_id: str) -> None:
+        doc_id = self._key(namespace, doc_id)
         with self.conn:
             self.conn.execute('DELETE FROM documents WHERE doc_id = ?', (doc_id,))
             self.conn.execute('DELETE FROM vec_items WHERE doc_id = ?', (doc_id,))
 
-    def search(self, namespace: str, query: str, k: int = 6) -> list[tuple[str, str, float]]:
+    def search(self, namespace: str, query: str, k: int = 6, allowed_ids: list[str] | None = None) -> list[tuple[str, str, float]]:
         """Return [(doc_id, text, cosine)] sorted by descending similarity."""
-        query_vector = pack_vector(self.embed_fn(query))
+        if allowed_ids is not None and not allowed_ids:
+            return []
+        if allowed_ids is None and not self.conn.execute(
+                'SELECT 1 FROM documents WHERE namespace=? LIMIT 1', (namespace,)).fetchone():
+            return []
+        query_vector = self._embedding(query)
+        if allowed_ids is not None:
+            if not allowed_ids:
+                return []
+            keys = [self._key(namespace, key) for key in dict.fromkeys(allowed_ids)]
+            marks = ','.join('?' for _ in keys)
+            # Filter BEFORE ranking; revoked/private documents cannot consume
+            # the top-k or enter the candidate pool. Exact scan is bounded by
+            # the small authorized KB, independent of other namespaces.
+            rows = self.conn.execute(
+                'SELECT doc_id,vec_distance_cosine(embedding,?) AS distance FROM vec_items '
+                f'WHERE namespace=? AND doc_id IN ({marks}) ORDER BY distance,doc_id LIMIT ?',
+                (query_vector, namespace, *keys, k)).fetchall()
+            return [(self._external_id(namespace, key), self.conn.execute(
+                'SELECT text FROM documents WHERE doc_id=?', (key,)).fetchone()[0], 1-float(distance))
+                for key, distance in rows]
         rows = self.conn.execute(
             'SELECT doc_id, distance FROM vec_items '
             'WHERE namespace = ? AND embedding MATCH ? AND k = ? ORDER BY distance',
@@ -163,8 +199,44 @@ class VectorIndex:
             row = self.conn.execute('SELECT text FROM documents WHERE doc_id = ?', (doc_id,)).fetchone()
             if row:
                 distance = float(distance)
-                hits.append((doc_id, row[0], 1.0 - distance * distance / 2.0))
+                hits.append((self._external_id(namespace, doc_id), row[0], 1.0 - distance * distance / 2.0))
         return hits
+
+    @staticmethod
+    def _key(namespace, doc_id):
+        return json.dumps([namespace, doc_id], separators=(',', ':'), ensure_ascii=True)
+
+    @staticmethod
+    def _external_id(namespace, key):
+        try:
+            stored_namespace, doc_id = json.loads(key)
+            return doc_id if stored_namespace == namespace else key
+        except (ValueError, TypeError):
+            return key
+
+    def ids(self, namespace):
+        return {self._external_id(namespace, row[0]) for row in self.conn.execute(
+            'SELECT doc_id FROM documents WHERE namespace=?', (namespace,))}
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        self.close()
 
     def close(self) -> None:
         self.conn.close()
+
+    def _embedding(self, text):
+        digest = hashlib.sha256(text.encode('utf-8')).hexdigest()
+        cached = self.conn.execute('SELECT vector FROM embedding_cache WHERE tag=? AND hash=?',
+                                   (self.tag, digest)).fetchone()
+        if cached:
+            return cached[0]
+        values = self.embed_fn(text)
+        if len(values) != self.dim or any(not math.isfinite(v) for v in values):
+            raise ValueError('Embedding backend returned an invalid dimension or non-finite vector')
+        vector = pack_vector(values)
+        with self.conn:
+            self.conn.execute('INSERT OR REPLACE INTO embedding_cache VALUES (?,?,?)', (self.tag, digest, vector))
+        return vector

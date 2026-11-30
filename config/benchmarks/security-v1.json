@@ -1,0 +1,155 @@
+{
+  "version": "security-v1",
+  "families": [
+    {
+      "id": "security-01",
+      "scenario": "DAG cycle/duplicate/dependency rejection",
+      "test": "tests/test_workflow_contracts.py::test_invalid_dags_never_reach_execution"
+    },
+    {
+      "id": "security-02",
+      "scenario": "DAG references cannot widen grants",
+      "test": "tests/test_workflow_contracts.py::test_missing_verification_or_illegal_grants_are_rejected"
+    },
+    {
+      "id": "security-03",
+      "scenario": "Verification cannot pass with unresolved issues",
+      "test": "tests/test_workflow_contracts.py::test_passing_review_cannot_hide_unresolved_issues"
+    },
+    {
+      "id": "security-04",
+      "scenario": "Concurrent token reservations",
+      "test": "tests/test_workflow_execution.py::test_budget_reservations_are_atomic_and_unknown_is_not_zero"
+    },
+    {
+      "id": "security-05",
+      "scenario": "Provider fallback shares call budget",
+      "test": "tests/test_workflow_execution.py::test_provider_failover_cannot_bypass_call_budget"
+    },
+    {
+      "id": "security-06",
+      "scenario": "Bounded failed review repair",
+      "test": "tests/test_workflow_execution.py::test_repeated_failed_verification_is_bounded"
+    },
+    {
+      "id": "security-07",
+      "scenario": "Cancellation never publishes downstream",
+      "test": "tests/test_workflow_execution.py::test_cancellation_persists_interruption_and_never_publishes"
+    },
+    {
+      "id": "security-08",
+      "scenario": "Concurrent role contexts stay isolated",
+      "test": "tests/test_workflow_execution.py::test_node_runtime_does_not_share_mutable_state"
+    },
+    {
+      "id": "security-09",
+      "scenario": "Model cannot override hard evidence checks",
+      "test": "tests/test_workflow_execution.py::test_rule_failure_cannot_be_overridden_by_verifier"
+    },
+    {
+      "id": "security-10",
+      "scenario": "Changed input rejects checkpoint reuse",
+      "test": "tests/test_workflow_execution.py::test_changed_file_blocks_checkpoint_reuse"
+    },
+    {
+      "id": "security-11",
+      "scenario": "Retriever cannot invent citations",
+      "test": "tests/test_workflow_execution.py::test_retriever_cannot_submit_invented_citations"
+    },
+    {
+      "id": "security-12",
+      "scenario": "Python specialist has no SQL tools",
+      "test": "tests/test_workflow_execution.py::test_new_analyst_has_no_sql_execution_tools"
+    },
+    {
+      "id": "security-13",
+      "scenario": "Semantic query injection and invalid scope",
+      "test": "tests/test_semantic_query.py::test_semantic_input_cannot_inject_sql_or_invalid_scope"
+    },
+    {
+      "id": "security-14",
+      "scenario": "Revoked document filtered before vector ranking",
+      "test": "tests/test_knowledge_index.py::test_revocation_filters_before_dense_retrieval"
+    },
+    {
+      "id": "security-15",
+      "scenario": "Tampered source rejects old generation",
+      "test": "tests/test_knowledge_index.py::test_tampered_source_cannot_serve_old_generation"
+    },
+    {
+      "id": "security-16",
+      "scenario": "Expired memory removed from prompts and vectors",
+      "test": "tests/test_knowledge_index.py::test_expired_memory_is_absent_from_summary_and_vector_search"
+    },
+    {
+      "id": "security-17",
+      "scenario": "Failed/cancelled experience never promotes",
+      "test": "tests/test_memory.py::test_failed_unverified_or_cancelled_experience_never_promotes"
+    },
+    {
+      "id": "security-18",
+      "scenario": "Credentials and bulk memory rejected",
+      "test": "tests/test_memory.py::test_credentials_and_bulk_tables_are_rejected"
+    },
+    {
+      "id": "security-19",
+      "scenario": "Preference cannot authorize unverified experience",
+      "test": "tests/test_memory.py::test_explicit_preference_does_not_validate_unverified_experience"
+    },
+    {
+      "id": "security-20",
+      "scenario": "Wrong issuer/audience/expiry/subject JWT rejected",
+      "test": "tests/test_mcp_remote_auth.py::test_invalid_token_is_not_authorized"
+    },
+    {
+      "id": "security-21",
+      "scenario": "Non-loopback plaintext OAuth denied",
+      "test": "tests/test_mcp_remote_auth.py::test_non_loopback_http_auth_endpoints_are_rejected"
+    },
+    {
+      "id": "security-22",
+      "scenario": "Remote MCP requires account platform",
+      "test": "tests/test_mcp_remote_auth.py::test_remote_mcp_cannot_start_without_account_platform"
+    },
+    {
+      "id": "security-23",
+      "scenario": "Actual HTTP RBAC and live grant revocation",
+      "test": "tests/test_mcp_http_integration.py::test_http_oauth_handshake_rbac_and_revocation"
+    },
+    {
+      "id": "security-24",
+      "scenario": "File paths/checksums reject tampering",
+      "test": "tests/test_storage.py::test_artifact_path_and_checksum"
+    },
+    {
+      "id": "security-25",
+      "scenario": "Cancellation cannot be overwritten",
+      "test": "tests/test_storage.py::test_cancel_cannot_be_overwritten"
+    },
+    {
+      "id": "security-26",
+      "scenario": "Profile metadata cannot modify authorization",
+      "test": "tests/test_storage.py::test_profile_metadata_cannot_change_source_authorization"
+    },
+    {
+      "id": "security-27",
+      "scenario": "Permanent atomic-write failure retains original",
+      "test": "tests/test_storage.py::test_atomic_write_permanent_permission_failure_preserves_old_file_and_cleans_temp"
+    },
+    {
+      "id": "security-28",
+      "scenario": "Cross-session upload and path restrictions",
+      "test": "tests/test_api.py::test_upload_names_limits_and_cross_session"
+    },
+    {
+      "id": "security-29",
+      "scenario": "Download requires completed registered untampered artifact",
+      "test": "tests/test_api.py::test_download_only_registered_completed_untampered"
+    },
+    {
+      "id": "security-30",
+      "scenario": "Atomic daily task quota under contention",
+      "test": "tests/test_daily_quota.py::test_daily_quota_is_atomic_across_concurrent_submissions"
+    }
+  ]
+}

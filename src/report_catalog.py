@@ -37,10 +37,21 @@ def list_report_versions(store: Store, session_id: str, tasks: list[dict]) -> li
                     # History remains visible if optional descriptive metadata
                     # is unavailable; downloads still enforce file checksums.
                     pass
+            diff = None
+            if manifest.get('revision_of'):
+                diff = dict(
+                    section_edits=manifest.get('section_edits') or [],
+                    text_fields_changed=sorted({item.get('field') for item in manifest.get('text_replacements', []) if item.get('field')}),
+                    chart_changes=[dict(chart_id=c.get('chart_id'), title=c.get('title'), top_n=c.get('top_n'))
+                                   for c in manifest.get('chart_changes', []) if isinstance(c, dict)],
+                    changed_targets=(manifest.get('revision_integrity') or {}).get('changed_targets') or [],
+                    base_version=(manifest.get('revision_of') or {}).get('version'),
+                )
             versions.append(dict(version=PurePosixPath(directory).name,
                 task_id=task['task_id'], created_at=min(a.created_at for a in reports),
                 title=(manifest.get('presentation') or {}).get('title') or task['spec']['request'],
                 request=task['spec']['request'], revision_of=manifest.get('revision_of'),
+                diff=diff,
                 artifacts=[dict(a.model_dump(), downloadable=True) for a in sorted(reports, key=lambda a: a.name)]))
     versions.sort(key=lambda item: (item['created_at'], item['version']))
     for number, version in enumerate(versions, 1):

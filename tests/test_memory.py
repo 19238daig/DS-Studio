@@ -35,11 +35,12 @@ def test_candidate_promotion_persistence_delete_and_role_isolation(context):
 
 
 @pytest.mark.parametrize('success,verified', [(False, True), (True, False), (False, False)])
-def test_failed_unverified_or_cancelled_experience_never_promotes(context, success, verified):
+def test_failed_unverified_or_cancelled_experience_never_promotes(context, success, verified, monkeypatch):
     store, task = context
     service = MemoryService(store)
     service.propose('report_designer', '先写摘要再放图表', task.task_id)
     service.finalize(task.task_id, success=success, verified=verified)
+    monkeypatch.setattr(service, '_index', lambda: pytest.fail('Empty authorized memory must not enter native vector search'))
     assert not service.search('report_designer', '摘要')
 
 

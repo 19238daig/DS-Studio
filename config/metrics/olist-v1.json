@@ -1,0 +1,52 @@
+{
+  "version": "olist-v1",
+  "metrics": [
+    {
+      "id": "delivered_order_count", "version": "1.0.0", "name": "已交付订单数",
+      "fast_query_aliases": ["已交付订单数量", "已交付的订单数", "已交付订单"],
+      "aliases": ["完成订单", "delivered orders"], "unit": "单", "grain": "订单",
+      "definition": "order_status=delivered 的唯一 order_id 数；按购买时间筛选，结束日期不包含。",
+      "tables": ["olist.orders"], "null_policy": "不计空 order_id", "owner": "DS Studio / Olist 示例口径"
+    },
+    {
+      "id": "delivered_item_gmv", "version": "1.0.0", "name": "已交付商品成交额",
+      "fast_query_aliases": ["已交付订单商品成交额", "已交付商品销售额", "已交付订单商品销售额", "已交付商品GMV", "已交付订单商品GMV"],
+      "aliases": ["GMV", "商品销售额"], "unit": "BRL", "grain": "订单商品行",
+      "definition": "已交付订单的 order_items.price 总和；不含运费、不以支付金额替代，不推断退款。",
+      "tables": ["olist.orders", "olist.order_items"], "null_policy": "SUM 忽略空金额；空结果保留 null",
+      "owner": "DS Studio / Olist 示例口径"
+    },
+    {
+      "id": "delivered_freight_total", "version": "1.0.0", "name": "已交付订单运费",
+      "fast_query_aliases": ["已交付订单运费总额", "已交付订单的运费总额"],
+      "aliases": ["运费总额"], "unit": "BRL", "grain": "订单商品行",
+      "definition": "已交付订单商品行 freight_value 总和；与商品成交额分开计算。",
+      "tables": ["olist.orders", "olist.order_items"], "null_policy": "忽略空运费；空结果保留 null",
+      "owner": "DS Studio / Olist 示例口径"
+    },
+    {
+      "id": "delivered_payment_total", "version": "1.0.0", "name": "已交付订单支付额",
+      "fast_query_aliases": ["已交付订单支付总额", "已交付订单支付金额"],
+      "aliases": ["支付金额"], "unit": "BRL", "grain": "支付记录",
+      "definition": "已交付订单所有支付记录的 payment_value 总和；直接连接订单表，不与商品行连接，避免金额倍增。",
+      "tables": ["olist.orders", "olist.order_payments"], "null_policy": "忽略空金额；空结果保留 null",
+      "owner": "DS Studio / Olist 示例口径"
+    },
+    {
+      "id": "delivered_customer_count", "version": "1.0.0", "name": "已交付订单独立客户数",
+      "fast_query_aliases": ["已交付订单的独立客户数", "已交付订单独立客户数使用customer_unique_id去重", "已交付订单独立客户数按customer_unique_id去重"],
+      "aliases": ["购买客户数"], "unit": "人", "grain": "customer_unique_id",
+      "definition": "已交付订单关联 customers.customer_unique_id 去重计数，不能用 customer_id 代替。",
+      "tables": ["olist.orders", "olist.customers"], "null_policy": "不计空客户标识",
+      "owner": "DS Studio / Olist 示例口径"
+    },
+    {
+      "id": "delivered_item_aov", "version": "1.0.0", "name": "已交付商品客单价",
+      "fast_query_aliases": ["已交付订单商品客单价", "已交付商品订单均额"],
+      "aliases": ["AOV", "订单均额"], "unit": "BRL/单", "grain": "订单",
+      "definition": "已交付商品成交额除以有商品行的唯一订单数；分母为零时返回 null；不含运费。",
+      "tables": ["olist.orders", "olist.order_items"], "null_policy": "零分母返回 null",
+      "owner": "DS Studio / Olist 示例口径"
+    }
+  ]
+}

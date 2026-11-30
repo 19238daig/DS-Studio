@@ -1,20 +1,37 @@
 # DS Studio
 
+2026-11-14 全方案补全记录：[实现、真实实验与本地交付](docs/全方案补全_实现与验收.md)。已加入官方 PostgreSQL/SQLite 检查点、后台知识索引、记忆生命周期、受保护 HTTP MCP、三/五/七角色评测，以及独立 HTTPS 演示与备份恢复。继续开发记录见 [多 Worker 租约与故障验收](docs/多Worker租约_实现与故障验收.md)：已实现共享文件系统条件下的租约、fencing、持久预算和双实例接管，跨物理服务器部署尚未验收。
+
 基于 **React + FastAPI + Deep Agents** 的本地数据分析工作台。通过对话分析 CSV、Excel、静态 HTML 或已授权的 PostgreSQL 数据，生成带交互 SVG 图表的 HTML / Excel 报告，并在后续对话中增量修改报告。
 
-> 仓库只包含代码、配置模板和技能参考。不提供 API 密钥、分析数据集、知识库内容、聊天记录或生成报告。首次运行请自行配置模型服务并上传数据。
+> 仓库包含代码、配置模板、合成评测汇总和技能参考，不包含私人密钥、业务数据或运行账本。独立演示可通过脚本生成合成数据；交互式模型分析需要配置自己的模型服务。
 
 ## 功能
 
-- **三个 Agent**：主 Agent 负责理解和路由；数据分析 Agent 负责查询与计算；报告 Agent 负责报告和局部修订。两个专家使用独立记忆。
+2026-11-15 多 Worker 验收：完整门禁复核后 822 项通过、10 项条件跳过（1 项环境中断超时在同版本补跑通过），14 项租约专项与双容器故障演练通过。详细证据与限制见上方专项文档。
+
+- **Agent 编排**：默认保留主控、分析、报告三角色；可启用七角色 DAG 工作流，按需加入规划、知识检索、SQL 分析与结果校验，支持有限并行、定点修复和节点检查点。四层记忆、按生效日查证及可复用报告流程见 [Agentic Memory 使用指南](docs/agentic-memory.md)。
 - **文件与知识库**：上传 CSV / Excel / HTML，单文件上限 1 GiB；所有角色可读取明确授权的知识库内容。
 - **PostgreSQL**：可选的只读 SQL 分析，支持来源/表范围选择、结果快照、哈希校验及受限身份示例。
 - **报告**：HTML 内嵌交互 SVG；Excel 保留图表预览。报告结论引用已登记指标，默认不复制原始数据整表。
+- **飞书机器人**：在飞书私聊或群内 @ 提问，复用工作台的分析任务和报告版本。配置与本地模拟验收见[飞书接入指南](docs/feishu-connector.md)。
 - **连续修订**：修改文字、章节、图表、Top N 或口径时保留原版，另存修订版；报告附件跟随对应的助手回复。
 - **执行与观测**：生成的 Python 在受限 Docker 中执行；界面显示分派记录、任务状态、响应时间和服务商实际返回的 Token 用量，支持流式进度。
+- **多 Worker**：可选 PostgreSQL 租约模式，支持会话互斥、过期接管、fencing、执行目录隔离及跨接管持久预算；已完成双实例故障注入，共享文件系统部署条件见专项验收文档。
 - **上下文优化**：按角色裁剪工具、复用有效分析、按需读取配置、保护完整需求并停止无进展循环。复杂分析仍可能需要较长时间。
 
 架构与边界见 [架构说明](docs/ARCHITECTURE.md)。
+
+## 本地交付包
+
+通过检查后可生成源码 ZIP，包含当前修改和未提交的新源码、方案文档与合成评测汇总。脚本会排除私人数据、密钥配置和运行文件，检查常见凭据及本机已知密钥，并为每个文件登记 SHA-256；不改动 Git 暂存区，也不会自动发布。
+
+```powershell
+.\.venv\Scripts\python.exe scripts/export_release.py build --output .runtime/releases/ds-studio-source.zip
+.\.venv\Scripts\python.exe scripts/export_release.py verify --output .runtime/releases/ds-studio-source.zip
+```
+
+输出路径必须尚不存在。包内 `SOURCE_MANIFEST.json` 记录工作树源码及实现指纹；源码包不代表 Git 提交或正式发布版本。HTTPS 演示、账号位置与备份恢复步骤见 [完整交付记录](docs/全方案补全_实现与验收.md)。
 
 ## 环境
 
@@ -85,9 +102,11 @@ macOS / Linux 可使用 `.venv/bin/python` 分别执行上述两个 Python 入�
 ## 使用
 
 1. 在侧栏新建对话，上传自己的文件，或将可公开使用的材料放到本机 `KB/`。
-2. 明确选择本轮的数据来源，然后提出问题，例如“计算销售额平均值，只返回结论”。
-3. 需要报告时选择 HTML / Excel 格式并说明主题。报告完成后可在对应回复下预览和下载。
+2. 直接提问。工作台默认从当前授权范围内选择来源，例如“白葡萄酒的平均 pH 值是多少？”。有多个合理来源时会先询问，也可切换到“手动限定”或“不用数据”。
+3. 说明希望生成的报告和格式。报告完成后可在对应回复下查看来源、预览和下载。
 4. 继续说明修改目标，例如“删除建议章节”“将地区排名改为 Top 10”。原文件保留，新版附在新的回复下。
+
+配置与真实验收见 [自动选源使用与验收](docs/自动选源_使用与验收.md)。
 
 `KB/` 和其他运行目录会在启动/使用时创建。不要将从第三方取得的数据或含个人信息的数据随代码提交。
 
@@ -123,11 +142,57 @@ UI/UX Pro Max 技能目录里的 CSV 是上游公开的设计参考目录，不�
 .\.venv\Scripts\python.exe -m pytest -q
 .\.venv\Scripts\python.exe scripts/diagnose.py
 .\.venv\Scripts\python.exe scripts/check_publication.py
+# 本地质量门禁（不依赖 GitHub）：pytest + 前端 typecheck/build
+powershell -ExecutionPolicy Bypass -File scripts/ci.ps1
 ```
 
 测试使用临时工作区和合成数据；部分测试需要本机 PostgreSQL 工具或 Docker。真实模型诊断需要显式参数，可能产生服务商费用。前端验证在 `frontend/` 运行 `npm test`、`npm run typecheck` 和 `npm run test:e2e`；E2E 使用隔离 API / Worker，不调用付费模型。详情见 [开发说明](docs/DEVELOPMENT.md)。
 
-当前产品面向单用户本地运行，没有面向公网的完整多租户认证体系。不要直接暴露服务端口；请阅读 [安全说明](SECURITY.md)。模型生成的定性解释仍需人工判断，指标绑定与来源检查不等于证明所有结论正确。
+默认本地模式关闭账号平台；启用平台模式后提供账号、工作空间和角色授权。当前仍采用单协调器与共享工作目录，面向公网部署需配置认证、HTTPS 和演示配额。请阅读 [安全说明](SECURITY.md)。模型生成的定性解释仍需人工判断，指标绑定与来源检查不等于证明所有结论正确。
+
+## 多提供商容灾与成本
+
+- **提供商 fallback**：在 `.env` 用 `LLM_FALLBACKS`（JSON 数组，每项 `{"base_url": "...", "api_key": "...", "models": {"analyst": "备用模型名"}}`）登记备用提供商。瞬时故障自动切换；已经输出部分流时停止，避免拼接不同尝试。用量使用返回的真实模型名记录；非瞬时错误不静默切换。
+- **成本估算**：`.env` 用 `PRICING_OVERRIDES`（`{"模型": [输入价, 输出价]}`，USD/M tokens）提供核验过的价格。没有配置价格时显示“未定价”，部分模型有价时标记 partial；估算不等于供应商账单。
+
+## 评测与可观测性
+
+- **检索质量评测**：`src/retrieval_evals.py` 提供 recall@k / MRR / nDCG@k 指标；`tests/evals/retrieval_cases.json` 为标注用例（query + 期望片段子串）。`tests/test_retrieval_evals.py` 在 pytest 中作为回归门禁（本地确定性 embedder；本机 Ollama 可达时自动追加 bge-m3 加强门禁）。对真实 KB 运行：`.\.venv\Scripts\python.exe scripts/eval_retrieval.py --cases 你的用例.json [--min-recall 0.9 --min-mrr 0.8]`，不达标退出码为 1。
+- **LLM-as-judge**：`src/llm_judge.py` 评审最终回答的 faithfulness（0-10）、编造风险与具体问题；仅在 `scripts/eval_live.py --judge` 显式启用（调用配置的模型服务，可能产生费用），可用 `JUDGE_MODEL` 指定评审模型。
+- **OpenTelemetry 追踪**：在 `.env` 设置 `OTEL_EXPORTER_OTLP_ENDPOINT`（或 `OTEL_ENDPOINT`）后，每次任务导出一条完整 trace（`task.execute` → 派发 → Agent/工具/沙箱 span），OTLP/HTTP 协议，可接 Langfuse / Jaeger / 任意 OTLP Collector。不设置时为零开销 no-op；span 只携带白名单结构字段，不导出提示词与数据。依赖见 `pyproject.toml` 的 `[observability]` 可选组。
+
+## Docker Compose 整栈部署（可选）
+
+```powershell
+# 沙箱镜像仍需先构建一次
+docker build --pull=false -t ds-analysis:local -f docker/Dockerfile docker
+docker compose up -d --build   # API + Worker，复用宿主机 PostgreSQL 18
+```
+
+界面同为 <http://127.0.0.1:8000/>。先停止本地服务，避免两套协调器共用目录。默认通过 `host.docker.internal` 连接本机 PostgreSQL/Ollama；容器需获数据库连接许可。只有 Worker 挂载 Docker socket；分析沙箱通过命名卷子目录获得选定文件。Windows 需 Docker Desktop。镜像源可通过 NODE_IMAGE、PYTHON_IMAGE、DOCKER_CLI_IMAGE 构建参数覆盖。
+
+## 五阶段工程升级与演示
+
+实施说明、前端操作、验证边界与恢复方式见 [工程升级实施与演示指南](docs/工程升级实施与演示指南.md)。工作台新增“工程中心”：能力状态、质量评测、指标口径、用户与空间、部署与观测。
+
+首次启用平台需先停止服务，运行 `.venv/Scripts/python.exe scripts/setup_platform.py`，再启动。它增量创建独立 schema/账号并迁移旧元数据，保留旧文件；默认所有者初始凭据仅写入本机 `.runtime/project-upgrade-20261104/local-owner-credentials.txt`。启用后需要登录，PostgreSQL 成为元数据权威源。
+
+离线基准 100 条是组件回归成绩，不代表模型问答准确率。临时工作区默认隔离 `.env`、禁用平台数据库与远程嵌入；数据库集成测试使用显式启用的一次性测试库。本地门禁 `scripts/ci.ps1` 默认执行后端和前端单元测试。
+
+## 七角色 DAG 工作流
+
+在本机 `.env` 设置 `WORKFLOW_V2_ENABLED=true`，重启 API 和 Worker 后，新复杂任务通过“主控 → 规划 → 按需检索/SQL/统计 → 校验 → 报告”执行。默认最多 8 个业务节点、2 个并行专家、12 次模型尝试；单指标和已有报告局部修订继续使用快速路径。新增角色的独立模型可用 `PLANNER_MODEL`、`RETRIEVER_MODEL`、`SQL_ANALYST_MODEL`、`VERIFIER_MODEL` 配置，留空沿用对应主控/分析模型。
+
+任务检查面板显示节点依赖、状态、尝试和预算，并按需读取指标证据。失败后使用已有“重新运行”：只复用输入、授权和实现指纹仍有效的完成节点，校验与报告重新执行。恢复粒度是业务节点，不是工具内部调用或 Token；不提供跨机器 Worker 故障转移。
+
+无付费模型的合成文件契约对照：
+
+```powershell
+.venv\Scripts\python.exe scripts/eval_workflows.py --variant dag --max-cases 5
+.venv\Scripts\python.exe scripts/eval_workflows.py --variant legacy --max-cases 5
+```
+
+这些成绩验证工具与工作流契约，不表示真实模型准确率。真实模型需显式增加 `--live`，仅在隔离目录使用合成文件，按每任务预算调用已配置服务商。说明、实现边界与验收记录见 [七 Agent 实施指南](docs/七Agent工作流_实施与验收.md)。
 
 ## 许可证
 

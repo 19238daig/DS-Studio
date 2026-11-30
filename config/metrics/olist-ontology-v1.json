@@ -1,0 +1,36 @@
+{
+  "id": "olist-ontology-v1",
+  "source_id": "olist",
+  "time_role": "purchase_time",
+  "timezone": "America/Sao_Paulo",
+  "calendar": "gregorian",
+  "entities": {
+    "Order": {"name": "订单", "table": "olist.orders", "key": ["order_id"]},
+    "CustomerAccount": {"name": "订单客户档案", "table": "olist.customers", "key": ["customer_id"]},
+    "CustomerIdentity": {"name": "独立客户身份", "table": "olist.customers", "key": ["customer_unique_id"]},
+    "OrderItem": {"name": "订单商品行", "table": "olist.order_items", "key": ["order_id", "order_item_id"]},
+    "Payment": {"name": "订单支付记录", "table": "olist.order_payments", "key": ["order_id", "payment_sequential"]},
+    "Product": {"name": "商品", "table": "olist.products", "key": ["product_id"]},
+    "Seller": {"name": "卖家", "table": "olist.sellers", "key": ["seller_id"]}
+  },
+  "relationships": {
+    "order_customer": {"from": "Order", "to": "CustomerAccount", "from_key": "customer_id", "to_key": "customer_id", "cardinality": "many-to-one", "join": "left"},
+    "customer_identity": {"from": "CustomerAccount", "to": "CustomerIdentity", "from_key": "customer_unique_id", "to_key": "customer_unique_id", "cardinality": "many-to-one", "join": "conceptual"},
+    "order_items": {"from": "Order", "to": "OrderItem", "from_key": "order_id", "to_key": "order_id", "cardinality": "one-to-many", "join": "aggregate_then_left"},
+    "order_payments": {"from": "Order", "to": "Payment", "from_key": "order_id", "to_key": "order_id", "cardinality": "one-to-many", "join": "aggregate_then_left"},
+    "item_product": {"from": "OrderItem", "to": "Product", "from_key": "product_id", "to_key": "product_id", "cardinality": "many-to-one", "join": "conceptual"},
+    "item_seller": {"from": "OrderItem", "to": "Seller", "from_key": "seller_id", "to_key": "seller_id", "cardinality": "many-to-one", "join": "conceptual"}
+  },
+  "dimensions": {
+    "customer_state": {"name": "客户所在州", "column": "olist.customers.customer_state", "relationship": "order_customer"},
+    "purchase_month": {"name": "购买月份", "column": "olist.orders.order_purchase_timestamp", "relationship": null}
+  },
+  "measures": {
+    "delivered_order_count": {"expression": "COUNT(DISTINCT o.order_id)", "relationship": null, "additivity": "additive", "columns": ["olist.orders.order_id"]},
+    "delivered_item_gmv": {"expression": "SUM(i.item_gmv)", "relationship": "order_items", "additivity": "additive", "columns": ["olist.order_items.price"]},
+    "delivered_freight_total": {"expression": "SUM(i.freight_total)", "relationship": "order_items", "additivity": "additive", "columns": ["olist.order_items.freight_value"]},
+    "delivered_payment_total": {"expression": "SUM(p.payment_total)", "relationship": "order_payments", "additivity": "additive", "columns": ["olist.order_payments.payment_value"]},
+    "delivered_customer_count": {"expression": "COUNT(DISTINCT c.customer_unique_id)", "relationship": "order_customer", "additivity": "non_additive", "columns": ["olist.customers.customer_unique_id"]},
+    "delivered_item_aov": {"expression": "SUM(i.item_gmv)/NULLIF(COUNT(DISTINCT CASE WHEN i.item_rows>0 THEN o.order_id END),0)", "relationship": "order_items", "additivity": "ratio", "columns": ["olist.order_items.price", "olist.orders.order_id"]}
+  }
+}

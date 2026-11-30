@@ -92,7 +92,7 @@ def test_legacy_digest_stable_and_changed_database_choice_conflicts(db_setup):
     store, _, sid = db_setup
     services = Services(store)
     request = MessageRequest(content='普通问题')
-    expected = request.model_dump(exclude={'idempotency_key', 'database_source_ids', 'database_tables'})
+    expected = request.model_dump(exclude={'idempotency_key', 'database_source_ids', 'database_tables', 'base_report_id'})
     digest = hashlib.sha256(json.dumps(expected, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
     task = services.submit(sid, request, 'old-key')
     assert task['request_digest'] == digest

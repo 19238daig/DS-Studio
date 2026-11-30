@@ -270,6 +270,18 @@ def test_title_requires_binding_and_qualitative_chinese_is_allowed(context):
     assert result.status == 'completed'
 
 
+def test_explicit_document_version_title_and_sources_survive_model_options(context):
+    store, task, fid, analysis = context
+    task=task.model_copy(update={'request':'生成标题为“经营分析0”的HTML报告，保留可追溯来源。'})
+    result=ReportService(store).generate(task,[analysis.analysis_id],title='经营分析',formats=['html'],
+        layout={'include_sources':False})
+    assert result.status=='completed'
+    html=outputs(store,result)['report.html'].read_text(encoding='utf-8')
+    assert '经营分析0' in html and fid in html
+    bad=task.model_copy(update={'request':'生成标题为“均值为999”的报告'})
+    assert ReportService(store).generate(bad,[analysis.analysis_id],title='均值为999',formats=['html']).status=='need_analysis'
+
+
 @pytest.mark.parametrize('narrative,reason_code', [
     ({'summary': '平均为999'}, 'unbound_prose'),
     ({'summary': '均值{{metric:malformed}}'}, 'invalid_placeholder'),
